@@ -17,7 +17,8 @@ export default async function handler({ event, container }: SubscriberArgs<Issue
   const userService = container.resolve("userModuleService") as any
   const data = event.data
   const recipients = new Set<string>()
-  if (data.assignee_ids) data.assignee_ids.forEach(id => recipients.add(id))
+  // The actor never needs to hear about their own action
+  if (data.assignee_ids) data.assignee_ids.forEach(id => { if (id !== data.actor_id) recipients.add(id) })
   if (data.reporter_id && data.reporter_id !== data.actor_id) recipients.add(data.reporter_id)
 
   // Filter out deactivated users
@@ -57,16 +58,14 @@ export default async function handler({ event, container }: SubscriberArgs<Issue
     const issue = await issueService.retrieveIssue(data.issue_id)
     const issueUrl = await buildIssueUrl(container, appUrl, issue)
 
-    const recipientIds = new Set<string>()
-    if (data.assignee_ids) data.assignee_ids.forEach(id => recipientIds.add(id))
-    if (data.reporter_id && data.reporter_id !== data.actor_id) recipientIds.add(data.reporter_id)
+    const recipientIds = activeRecipients
 
     const meta = [
       ...(issue.priority ? [{ label: "Priority", value: capitalize(issue.priority) }] : []),
       ...(issue.type     ? [{ label: "Type",     value: capitalize(issue.type)     }] : []),
     ]
 
-    await Promise.allSettled([...recipientIds].map(async (userId) => {
+    await Promise.allSettled(recipientIds.map(async (userId) => {
       const user = await userService.retrieveUser(userId)
       if (!user?.email) return
       const isAssignee = data.assignee_ids?.includes(userId)

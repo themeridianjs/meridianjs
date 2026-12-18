@@ -25,10 +25,11 @@ const fetchIssueStep = createStep(
 
 const setIssueStatusStep = createStep(
   "set-issue-status",
-  async (input: { issue: any; newStatus: string; actor_id?: string | null }, { container }) => {
+  async (input: { issue: any; newStatus: string; oldStatus: string; actor_id?: string | null }, { container }) => {
     const svc = container.resolve("issueModuleService") as any
     const updated = await svc.updateIssue(input.issue.id, { status: input.newStatus })
-    return new StepResponse(updated, { issueId: input.issue.id, previousStatus: input.issue.status })
+    // input.issue is the same (now updated) entity, so the old value comes from the fetch step
+    return new StepResponse(updated, { issueId: input.issue.id, previousStatus: input.oldStatus })
   },
   async ({ issueId, previousStatus }, { container }) => {
     const svc = container.resolve("issueModuleService") as any
@@ -55,7 +56,7 @@ export const updateIssueStatusWorkflow = createWorkflow(
   "update-issue-status",
   async (input: UpdateIssueStatusInput) => {
     const { issue, newStatus, actor_id, oldStatus } = await fetchIssueStep(input)
-    const updated = await setIssueStatusStep({ issue, newStatus, actor_id })
+    const updated = await setIssueStatusStep({ issue, newStatus, oldStatus, actor_id })
     const activityInput = transform(updated, (u) => ({
       entity_id: u.id, actor_id: actor_id ?? "system",
       workspace_id: u.workspace_id, newStatus, oldStatus,

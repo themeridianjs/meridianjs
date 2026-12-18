@@ -35,8 +35,15 @@ export function authenticateJWT(req: any, res: Response, next: NextFunction): vo
     try {
       const payload = jwt.verify(token, config.projectConfig.jwtSecret, { algorithms: ["HS256"] }) as any
 
+      // Every login token has a session id (jti); a token without one (or a password-reset token,
+      // which carries a `purpose`) would skip revocation, so it is not a login.
+      if (!payload.jti || payload.purpose) {
+        res.status(401).json({ error: { message: "Unauthorized — invalid session token" } })
+        return
+      }
+
       // Validate session is not revoked (stateful check)
-      if (payload.jti) {
+      {
         try {
           const scope = req.scope as MeridianContainer
           const userService = scope.resolve<any>("userModuleService")

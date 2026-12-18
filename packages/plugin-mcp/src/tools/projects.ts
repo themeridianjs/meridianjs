@@ -1,7 +1,7 @@
 import { z } from "zod"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { hasProjectAccess, isGlobalAdmin, getAccessibleWorkspaceIds } from "@meridianjs/meridian"
-import { type McpToolContext, asReqLike, err, ok } from "../helpers.js"
+import { type McpToolContext, accessibleProjectIds, asReqLike, err, ok } from "../helpers.js"
 
 export function registerProjectTools(server: McpServer, ctx: McpToolContext) {
   server.registerTool(
@@ -35,10 +35,7 @@ export function registerProjectTools(server: McpServer, ctx: McpToolContext) {
         }
       } else {
         if (input.workspace_id) filters.workspace_id = input.workspace_id
-        const teamMemberService = ctx.scope.resolve("teamMemberModuleService") as any
-        const projectMemberService = ctx.scope.resolve("projectMemberModuleService") as any
-        const teamIds = await teamMemberService.getUserTeamIds(ctx.user.id)
-        const projectIds = await projectMemberService.getAccessibleProjectIds(ctx.user.id, teamIds)
+        const projectIds = await accessibleProjectIds(ctx)
         if (projectIds.length === 0) return ok({ projects: [], count: 0 })
         filters.id = projectIds.length === 1 ? projectIds[0] : { $in: projectIds }
       }

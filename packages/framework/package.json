@@ -1,6 +1,6 @@
 {
   "name": "@meridianjs/framework",
-  "version": "2.7.2",
+  "version": "2.7.3",
   "description": "Core Meridian framework: bootstrap, DI container, module/route/subscriber/job loaders",
   "main": "./dist/index.js",
   "module": "./dist/index.js",

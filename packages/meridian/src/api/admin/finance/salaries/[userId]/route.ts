@@ -3,6 +3,7 @@ import { z } from "zod"
 import { requirePermission } from "@meridianjs/auth"
 import { PERMISSIONS } from "@meridianjs/types"
 import { toYmd } from "@meridianjs/finance"
+import { attendanceContext } from "../../../../utils/attendance.js"
 
 const toDto = (r: any) => ({
   id: r.id,
@@ -40,7 +41,7 @@ export const PUT = async (req: any, res: Response, next: NextFunction) => {
         }
         const user = await (req.scope.resolve("userModuleService") as any).retrieveUser(req.params.userId).catch(() => null)
         if (!user) return res.status(404).json({ error: { message: "User not found" } })
-        const { monthly_salary, effective_from = toYmd(new Date()), currency = "INR" } = parsed.data
+        const { monthly_salary, effective_from = (await attendanceContext(req.scope)).today, currency = "INR" } = parsed.data
         const row = await (req.scope.resolve("financeModuleService") as any)
           .setSalary(req.params.userId, monthly_salary, effective_from, currency)
         res.json({ salary: toDto(row) })

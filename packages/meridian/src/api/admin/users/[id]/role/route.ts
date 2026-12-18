@@ -1,5 +1,6 @@
 import type { Response, NextFunction } from "express"
 import { requirePermission } from "@meridianjs/auth"
+import { ungrantable, ungrantableMessage } from "../../../../utils/role-guard.js"
 
 export const PATCH = async (req: any, res: Response, next: NextFunction) => {
   requirePermission("role:assign")(req, res, async () => {
@@ -13,6 +14,22 @@ export const PATCH = async (req: any, res: Response, next: NextFunction) => {
       }
 
       const { app_role_id } = req.body
+      if (req.params.id === req.user?.id) {
+        res.status(403).json({ error: { message: "You can't change your own role" } })
+        return
+      }
+      if (app_role_id) {
+        const role = await (req.scope.resolve("appRoleModuleService") as any).retrieveAppRole(app_role_id).catch(() => null)
+        if (!role) {
+          res.status(404).json({ error: { message: "Role not found" } })
+          return
+        }
+        const missing = ungrantable(req, role.permissions)
+        if (missing.length) {
+          res.status(403).json({ error: { message: ungrantableMessage(missing) } })
+          return
+        }
+      }
 
       // Allow null to clear the role assignment
       const updates: Record<string, unknown> = {

@@ -19,16 +19,17 @@ const fetchIssueForAssignStep = createStep(
   async (input: AssignIssueInput, { container }) => {
     const svc = container.resolve("issueModuleService") as any
     const issue = await svc.retrieveIssue(input.issueId)
-    return { issue, newAssignees: input.assignee_ids, actor_id: input.actor_id, oldAssignees: issue.assignee_ids ?? [] }
+    return { issue, newAssignees: input.assignee_ids, actor_id: input.actor_id, oldAssignees: [...(issue.assignee_ids ?? [])] }
   }
 )
 
 const setAssigneesStep = createStep(
   "set-issue-assignees",
-  async (input: { issue: any; newAssignees: string[]; actor_id?: string | null }, { container }) => {
+  async (input: { issue: any; newAssignees: string[]; oldAssignees: string[]; actor_id?: string | null }, { container }) => {
     const svc = container.resolve("issueModuleService") as any
     const updated = await svc.updateIssue(input.issue.id, { assignee_ids: input.newAssignees })
-    return new StepResponse(updated, { issueId: input.issue.id, previousAssignees: input.issue.assignee_ids ?? [] })
+    // input.issue is the same (now updated) entity, so the old value comes from the fetch step
+    return new StepResponse(updated, { issueId: input.issue.id, previousAssignees: input.oldAssignees })
   },
   async ({ issueId, previousAssignees }, { container }) => {
     const svc = container.resolve("issueModuleService") as any
@@ -56,7 +57,7 @@ export const assignIssueWorkflow = createWorkflow(
   "assign-issue",
   async (input: AssignIssueInput) => {
     const { issue, newAssignees, actor_id, oldAssignees } = await fetchIssueForAssignStep(input)
-    const updated = await setAssigneesStep({ issue, newAssignees, actor_id })
+    const updated = await setAssigneesStep({ issue, newAssignees, oldAssignees, actor_id })
     const activityInput = transform(updated, (u) => ({
       entity_id: u.id, actor_id: actor_id ?? "system",
       workspace_id: u.workspace_id, assignee_ids: newAssignees, oldAssignees,

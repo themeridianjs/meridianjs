@@ -1,5 +1,5 @@
 import { Outlet, useNavigate } from "react-router-dom"
-import { BarChart2, ArrowLeft, ChevronsUpDown, LogOut } from "lucide-react"
+import { BarChart2, ArrowLeft, ChevronsUpDown, LogOut, type LucideIcon } from "lucide-react"
 import { useAuth } from "@/stores/auth"
 import { HeaderActions } from "@/components/layout/HeaderActions"
 import {
@@ -78,7 +78,9 @@ function ReportingNavUser() {
   )
 }
 
-function ReportingSidebar() {
+interface LayoutProps { icon?: LucideIcon; title?: string; subtitle?: string }
+
+function ReportingSidebar({ icon: Icon = BarChart2, title = "Reporting", subtitle = "Time analytics" }: LayoutProps) {
   const label = useWorkspaceLabel()
   const { workspace } = useAuth()
   const navigate = useNavigate()
@@ -94,11 +96,11 @@ function ReportingSidebar() {
               className="data-[state=open]:bg-sidebar-accent"
             >
               <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-foreground text-background shrink-0">
-                <BarChart2 className="size-4" />
+                <Icon className="size-4" />
               </div>
               <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-semibold">Reporting</span>
-                <span className="truncate text-xs text-sidebar-foreground/60">Time analytics</span>
+                <span className="truncate font-semibold">{title}</span>
+                <span className="truncate text-xs text-sidebar-foreground/60">{subtitle}</span>
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -130,18 +132,20 @@ function ReportingSidebar() {
   )
 }
 
-export function ReportingLayout() {
+/** Standalone agency page shell (Reporting, Finance): back link, header actions, outlet. */
+export function ReportingLayout(props: LayoutProps) {
+  const { icon: Icon = BarChart2, title = "Reporting" } = props
   return (
     <SidebarProvider>
-      <ReportingSidebar />
+      <ReportingSidebar {...props} />
       <SidebarInset className="flex flex-col min-w-0">
         <header className="flex h-14 shrink-0 items-center gap-2 border-b w-full">
           <div className="flex w-full items-center gap-1 px-4 lg:gap-2 lg:px-6">
             <SidebarTrigger className="-ml-1" />
             <Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-4" />
             <div className="flex items-center gap-2 text-sm">
-              <BarChart2 className="h-4 w-4 text-indigo-600 dark:text-indigo-400" strokeWidth={1.5} />
-              <span className="font-medium">Reporting</span>
+              <Icon className="h-4 w-4 text-indigo-600 dark:text-indigo-400" strokeWidth={1.5} />
+              <span className="font-medium">{title}</span>
             </div>
             <HeaderActions />
           </div>

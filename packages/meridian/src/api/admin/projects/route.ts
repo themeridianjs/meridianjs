@@ -10,8 +10,8 @@ import { ROLES, PROJECT_ROLES } from "@meridianjs/types"
 export const GET = async (req: any, res: Response) => {
   const projectService = req.scope.resolve("projectModuleService") as any
   const projectMemberService = req.scope.resolve("projectMemberModuleService") as any
-  const limit = Math.min(Number(req.query.limit) || 20, 500)
-  const offset = Number(req.query.offset) || 0
+  const limit = Math.max(1, Math.min(Number(req.query.limit) || 20, 500))
+  const offset = Math.max(0, Number(req.query.offset) || 0)
   const filters: Record<string, unknown> = {}
   if (req.query.workspace_id) {
     filters.workspace_id = req.query.workspace_id
@@ -152,7 +152,7 @@ export const POST = async (req: any, res: Response, next: NextFunction) => {
           commercials,
         },
       })
-      if (transaction_status === "reverted") {
+      if (transaction_status !== "done") {
         const err = errors[0]
         res.status((err as any).status ?? 500).json({ error: { message: err.message } })
         return

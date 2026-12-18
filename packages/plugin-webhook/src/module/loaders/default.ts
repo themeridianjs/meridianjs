@@ -10,9 +10,9 @@ export default async function defaultLoader({ container }: LoaderOptions): Promi
     [WebhookEventSchema],
     config.projectConfig.databaseUrl
   )
-  const em = orm.em.fork()
   container.register({
-    webhookEventRepository: createRepository(em, "webhook_event"),
+    // Pass the ORM (not a fork): the repository then uses each request's own EntityManager
+    webhookEventRepository: createRepository(orm, "webhook_event"),
     webhookEventOrm: orm,
   })
 }

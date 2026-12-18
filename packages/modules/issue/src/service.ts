@@ -1,4 +1,4 @@
-import { MeridianService } from "@meridianjs/framework-utils"
+import { MeridianService, getContextEm } from "@meridianjs/framework-utils"
 import type { MeridianContainer } from "@meridianjs/types"
 import { aggregateTimeLogs, type TimeLogUserGroup, type TimeLogProjectGroup } from "./reporting.js"
 import IssueModel from "./models/issue.js"
@@ -162,7 +162,18 @@ export class IssueModuleService extends MeridianService({
     return repo.find({
       recurrence_frequency: { $ne: null },
       next_occurrence_date: { $ne: null, $lte: endOfToday },
+      deleted_at: null,
     })
+  }
+
+  /**
+   * Moves a template's next_occurrence_date from `prev` to `next` only if it is still `prev`.
+   * Returns true for the one caller that won (other processes running the same job get false).
+   */
+  async claimRecurrence(id: string, prev: Date, next: Date | null): Promise<boolean> {
+    const repo = this.container.resolve<any>("issueRepository")
+    const n = await repo.nativeUpdate({ id, next_occurrence_date: prev, deleted_at: null }, { next_occurrence_date: next })
+    return n === 1
   }
 
   /** List issues for a project with optional filters. */
@@ -321,6 +332,55 @@ export class IssueModuleService extends MeridianService({
    * `by_project` keeps a `project_id: null` bucket so that the sum of
    * `by_project[].total_minutes` always equals `total_minutes`.
    */
+  /**
+   * Logged minutes grouped by (user, project, day) for `from`..`to` (YYYY-MM-DD, inclusive), done in
+   * SQL so roll-ups don't load every log. Projects come from the (non-deleted) issue, like the
+   * reporting filter; days are bucketed in the server's time zone to match `toYmd`.
+   */
+  async aggregateTimeLogMinutes(filters: { from: string; to: string; project_ids?: string[]; tz?: string }): Promise<
+    { user_id: string; project_id: string; date: string; minutes: number }[]
+  > {
+    if (filters.project_ids && !filters.project_ids.length) return []
+    // Bucket days in the org's time zone (callers pass it); the server's is only a fallback
+    const tz = filters.tz || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
+    const params: unknown[] = [tz, filters.from, filters.to]
+    let projectFilter = ""
+    if (filters.project_ids) {
+      projectFilter = ` AND i.project_id IN (${filters.project_ids.map(() => "?").join(", ")})`
+      params.push(...filters.project_ids)
+    }
+    const sql = `
+      SELECT t.user_id, i.project_id, to_char(d.day, 'YYYY-MM-DD') AS date, SUM(t.duration_minutes)::int AS minutes
+      FROM time_log t
+      JOIN issue i ON i.id::text = t.issue_id AND i.deleted_at IS NULL
+      CROSS JOIN LATERAL (SELECT (COALESCE(t.logged_date, t.started_at) AT TIME ZONE ?)::date AS day) d
+      WHERE t.deleted_at IS NULL AND t.duration_minutes > 0
+        AND d.day BETWEEN ?::date AND ?::date${projectFilter}
+      GROUP BY t.user_id, i.project_id, d.day`
+    const orm = this.container.resolve<any>("issueOrm")
+    const rows: any[] = await getContextEm(orm).getConnection().execute(sql, params)
+    return rows.map((r) => ({ user_id: r.user_id, project_id: r.project_id, date: r.date, minutes: Number(r.minutes) }))
+  }
+
+  /**
+   * Issue counts per (project, status), with how many are overdue (`due_date` before `today`,
+   * YYYY-MM-DD). Callers decide which statuses count as done from the project's status categories.
+   */
+  async countIssuesByStatus(filters: { project_ids: string[]; today: string }): Promise<
+    { project_id: string; status: string; total: number; overdue: number }[]
+  > {
+    if (!filters.project_ids.length) return []
+    const sql = `
+      SELECT project_id, status, COUNT(*)::int AS total,
+             (COUNT(*) FILTER (WHERE due_date IS NOT NULL AND due_date::date < ?::date))::int AS overdue
+      FROM issue
+      WHERE deleted_at IS NULL AND project_id IN (${filters.project_ids.map(() => "?").join(", ")})
+      GROUP BY project_id, status`
+    const orm = this.container.resolve<any>("issueOrm")
+    const rows: any[] = await getContextEm(orm).getConnection().execute(sql, [filters.today, ...filters.project_ids])
+    return rows.map((r) => ({ project_id: r.project_id, status: r.status, total: Number(r.total), overdue: Number(r.overdue) }))
+  }
+
   async listTimeLogsForReporting(filters: {
     user_id?: string | string[]
     workspace_id?: string | string[]

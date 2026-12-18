@@ -43,6 +43,7 @@ export const GET = async (req: any, res: Response, next: NextFunction) => {
         email: user.email,
         avatar_url: user.avatar_url ?? null,
         designation: user.designation ?? null,
+        department: user.department ?? null,
         app_role: appRole,
         is_active: user.is_active,
       },
@@ -55,10 +56,11 @@ export const GET = async (req: any, res: Response, next: NextFunction) => {
 }
 
 const putSchema = z.object({
-  designation: z.string().trim().max(100).nullable(),
+  designation: z.string().trim().max(100).nullable().optional(),
+  department: z.string().trim().max(100).nullable().optional(),
 })
 
-/** PUT /admin/users/:id/profile — edit designation (org:settings). */
+/** PUT /admin/users/:id/profile — edit designation and/or department (org:settings). */
 export const PUT = async (req: any, res: Response, next: NextFunction) => {
   requirePermission(PERMISSIONS.ORG_SETTINGS)(req, res, async () => {
     try {
@@ -67,8 +69,12 @@ export const PUT = async (req: any, res: Response, next: NextFunction) => {
       const userService = req.scope.resolve("userModuleService") as any
       const user = await userService.retrieveUser(req.params.id).catch(() => null)
       if (!user) return res.status(404).json({ error: { message: "User not found" } })
-      const updated = await userService.updateUser(user.id, { designation: parsed.data.designation || null })
-      res.json({ designation: updated.designation ?? null })
+      const patch: Record<string, string | null> = {}
+      for (const key of ["designation", "department"] as const) {
+        if (parsed.data[key] !== undefined) patch[key] = parsed.data[key] || null
+      }
+      const updated = await userService.updateUser(user.id, patch)
+      res.json({ designation: updated.designation ?? null, department: updated.department ?? null })
     } catch (err) {
       next(err)
     }

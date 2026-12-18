@@ -1,6 +1,6 @@
 import { NavLink, Link, Outlet, useParams, useNavigate, useSearchParams, useLocation, Navigate } from "react-router-dom"
 import { useEffect, useState } from "react"
-import { Zap, GitBranch, LayoutDashboard, Lock, CalendarRange, BarChart2, Share2, Activity } from "lucide-react"
+import { Zap, GitBranch, LayoutDashboard, Lock, CalendarRange, BarChart2, Share2, Activity, IndianRupee } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useProjectByKey } from "@/api/hooks/useProjects"
@@ -37,7 +37,7 @@ const HEALTH_BADGE: Record<HealthStatus, { label: string; dot: string; badge: st
   },
 }
 
-const PROJECT_TAB_ROUTES = ["board", "issues", "sprints", "timeline", "access", "reports", "activity"] as const
+const PROJECT_TAB_ROUTES = ["board", "issues", "sprints", "timeline", "access", "reports", "finance", "activity"] as const
 
 export function ProjectLayout() {
   const { projectKey, workspace: ws } = useParams<{ projectKey: string; workspace: string }>()
@@ -93,6 +93,7 @@ export function ProjectLayout() {
     { to: `${base}/timeline`, label: "Timeline", icon: CalendarRange, end: true, desktopOnly: true },
     { to: `${base}/access`, label: "Access", icon: Lock, end: true },
     { to: `${base}/reports`, label: "Reports", icon: BarChart2, end: true },
+    { to: `${base}/finance`, label: "Finance", icon: IndianRupee, end: true },
     { to: `${base}/activity`, label: "Activity", icon: Activity, end: true },
   ]
 

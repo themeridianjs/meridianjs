@@ -1,6 +1,6 @@
 {
   "name": "@meridianjs/workflow-engine",
-  "version": "2.7.2",
+  "version": "2.7.3",
   "description": "Meridian workflow engine — DAG runner with LIFO saga compensation",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",

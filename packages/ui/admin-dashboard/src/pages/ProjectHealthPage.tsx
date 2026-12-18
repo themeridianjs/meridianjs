@@ -261,7 +261,7 @@ export function ProjectHealthPage() {
   const [title, setTitle] = useState("")
   const [summary, setSummary] = useState("")
   const [collaborators, setCollaborators] = useState<string[]>([])
-  const [reportDate, setReportDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [reportDate, setReportDate] = useState(() => format(new Date(), "yyyy-MM-dd"))
 
   // Build mention list + collaborator user list from project members
   const projectMembers = useMemo(() => {
@@ -319,7 +319,7 @@ export function ProjectHealthPage() {
         setTitle("")
         setSummary("")
         setHealth("on_track")
-        setReportDate(new Date().toISOString().slice(0, 10))
+        setReportDate(format(new Date(), "yyyy-MM-dd"))
         setCollaborators([])
         setShowForm(false)
         setSelectedId(result.update.id)
@@ -334,7 +334,7 @@ export function ProjectHealthPage() {
     setTitle("")
     setSummary("")
     setHealth("on_track")
-    setReportDate(new Date().toISOString().slice(0, 10))
+    setReportDate(format(new Date(), "yyyy-MM-dd"))
     setCollaborators([])
     setSelectedId(null)
     setShowForm(true)
@@ -345,7 +345,7 @@ export function ProjectHealthPage() {
     setHealth(update.health)
     setTitle(update.title ?? "")
     setSummary(update.summary ?? "")
-    setReportDate(update.report_date ?? new Date().toISOString().slice(0, 10))
+    setReportDate(update.report_date ?? format(new Date(), "yyyy-MM-dd"))
     setCollaborators(update.collaborators ?? [])
     setIsEditing(true)
     setShowForm(true)

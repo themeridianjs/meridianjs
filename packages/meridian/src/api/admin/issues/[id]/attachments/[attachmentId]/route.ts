@@ -1,17 +1,17 @@
-import type { Response } from "express"
+import type { Response, NextFunction } from "express"
 import { requirePermission } from "@meridianjs/auth"
-import fs from "node:fs/promises"
-import path from "node:path"
 import { assertIssueAccess } from "../../../../../utils/issue-access.js"
-import { PROJECT_ROLES } from "@meridianjs/types"
 import { isGlobalAdmin } from "../../../../../utils/project-access.js"
+import { managesProject } from "../../../../../utils/project-finance.js"
+import { deleteUpload } from "../../../../../../utils/upload.js"
 
-export const DELETE = async (req: any, res: Response) => {
+export const DELETE = async (req: any, res: Response, next: NextFunction) => {
   requirePermission("issue:update")(req, res, async () => {
-    if (!(await assertIssueAccess(req, res))) return
+    try {
+    const issue = await assertIssueAccess(req, res)
+    if (!issue) return
     const issueService = req.scope.resolve("issueModuleService") as any
-    const repo = req.scope.resolve("attachmentRepository") as any
-    const attachment = await repo.findOne({ id: req.params.attachmentId })
+    const attachment = await issueService.retrieveAttachment(req.params.attachmentId).catch(() => null)
     if (!attachment) {
       res.status(404).json({ error: { message: "Attachment not found" } })
       return
@@ -23,27 +23,22 @@ export const DELETE = async (req: any, res: Response) => {
       return
     }
 
-    // Verify caller uploaded the attachment or has manager/admin role
-    const roles: string[] = req.user?.roles ?? []
-    const isPrivileged = isGlobalAdmin(req) || roles.includes(PROJECT_ROLES.MANAGER)
-    if (!isPrivileged && attachment.uploader_id !== req.user?.id) {
+    // Uploader, global admin, or the project's manager may delete
+    let allowed = isGlobalAdmin(req) || attachment.uploader_id === req.user?.id
+    if (!allowed && issue.project_id) {
+      const project = await req.scope.resolve("projectModuleService").retrieveProject(issue.project_id).catch(() => null)
+      allowed = !!project && (await managesProject(req, project))
+    }
+    if (!allowed) {
       res.status(403).json({ error: { message: "Forbidden" } })
       return
     }
 
-    const rootDir = req.scope.resolve("config")?.rootDir ?? process.cwd()
-    const uploadsDir = path.join(rootDir, "uploads", "issue-attachments") + path.sep
-    const filePath = path.join(rootDir, "uploads", "issue-attachments", attachment.filename)
-
-    // Path traversal guard: resolved path must be within uploads dir
-    const resolvedPath = path.resolve(filePath)
-    if (!resolvedPath.startsWith(uploadsDir)) {
-      res.status(400).json({ error: { message: "Invalid attachment path" } })
-      return
-    }
-
     await issueService.deleteAttachment(req.params.attachmentId)
-    await fs.unlink(resolvedPath).catch(() => {})
+    await deleteUpload(req, attachment.url) // local (path-guarded) or S3
     res.json({ attachment })
+    } catch (err) {
+      next(err)
+    }
   })
 }

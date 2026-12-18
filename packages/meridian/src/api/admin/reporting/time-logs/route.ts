@@ -1,11 +1,9 @@
 import type { Response } from "express"
 import type { IssueModuleService } from "@meridianjs/issue"
 import type { WorkspaceMemberModuleService } from "@meridianjs/workspace-member"
-import type { TeamMemberModuleService } from "@meridianjs/team-member"
-import type { ProjectMemberModuleService } from "@meridianjs/project-member"
 import { getAccessibleWorkspaceIds } from "../../../utils/workspace-access.js"
 import { ROLES } from "@meridianjs/types"
-import { isGlobalAdmin } from "../../../utils/project-access.js"
+import { accessibleProjectIds, isGlobalAdmin } from "../../../utils/project-access.js"
 
 async function enrichWithProjects(
   result: { time_logs: any[]; by_project?: any[]; [k: string]: any },
@@ -55,6 +53,11 @@ export const GET = async (req: any, res: Response) => {
       : []
   if (wsIds.length === 1) filters.workspace_id = wsIds[0]
   else if (wsIds.length > 1) filters.workspace_id = wsIds
+  const YMD = /^\d{4}-\d{2}-\d{2}$/
+  if ((from && !YMD.test(from)) || (to && !YMD.test(to))) {
+    res.status(400).json({ error: { message: "from and to must be YYYY-MM-DD dates" } })
+    return
+  }
   if (from || to) {
     const dateFilter: Record<string, unknown> = {}
     if (from) dateFilter.$gte = new Date(from)
@@ -77,8 +80,8 @@ export const GET = async (req: any, res: Response) => {
 
   // Super-admin org-scope bypass: skip all workspace privacy filtering
   if (isSuperAdmin && req.query.org_scope === "true") {
-    const parsedLimit = limit ? parseInt(limit, 10) : 200
-    const parsedOffset = offset ? parseInt(offset, 10) : 0
+    const parsedLimit = clampInt(limit, 200, 1, 1000)
+    const parsedOffset = clampInt(offset, 0, 0, Number.MAX_SAFE_INTEGER)
     if (filterProjectIds.length > 0) filters.project_id = filterProjectIds
     if (filterUserIds.length > 0) filters.user_id = filterUserIds
     const result = await issueService.listTimeLogsForReporting({ ...filters, limit: parsedLimit, offset: parsedOffset })
@@ -107,11 +110,7 @@ export const GET = async (req: any, res: Response) => {
   if (!isPrivileged) {
     const userId = req.user?.id
     const workspaceMemberService = req.scope.resolve("workspaceMemberModuleService") as WorkspaceMemberModuleService
-    const teamMemberService = req.scope.resolve("teamMemberModuleService") as TeamMemberModuleService
-    const projectMemberService = req.scope.resolve("projectMemberModuleService") as ProjectMemberModuleService
-
-    const userTeamIds = await teamMemberService.getUserTeamIds(userId)
-    const allAccessibleProjectIds = await projectMemberService.getAccessibleProjectIds(userId, userTeamIds)
+    const allAccessibleProjectIds = (await accessibleProjectIds(req)) ?? []
 
     if (wsIds.length > 0) {
       // Batch-check membership for all requested workspaces in one query
@@ -148,8 +147,8 @@ export const GET = async (req: any, res: Response) => {
     filters.user_id = filterUserIds
   }
 
-  const parsedLimit = limit ? parseInt(limit, 10) : 200
-  const parsedOffset = offset ? parseInt(offset, 10) : 0
+  const parsedLimit = clampInt(limit, 200, 1, 1000)
+  const parsedOffset = clampInt(offset, 0, 0, Number.MAX_SAFE_INTEGER)
 
   const result = await issueService.listTimeLogsForReporting({
     ...filters,
@@ -169,4 +168,10 @@ export const GET = async (req: any, res: Response) => {
     limit: parsedLimit,
     offset: parsedOffset,
   })
+}
+
+/** Integer query param within [min, max]; missing or not a number → fallback. */
+function clampInt(v: string | undefined, fallback: number, min: number, max: number): number {
+  const n = v === undefined ? NaN : parseInt(v, 10)
+  return Number.isNaN(n) ? fallback : Math.max(min, Math.min(n, max))
 }

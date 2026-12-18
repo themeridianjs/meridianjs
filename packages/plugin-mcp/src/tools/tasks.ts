@@ -197,7 +197,7 @@ export function registerTaskTools(server: McpServer, ctx: McpToolContext) {
           actor_id: ctx.user?.id ?? null,
         },
       })
-      if (transaction_status === "reverted") {
+      if (transaction_status !== "done") {
         return err(workflowError(errors, "Task creation failed"))
       }
       return ok({ task: issue })
@@ -238,7 +238,7 @@ export function registerTaskTools(server: McpServer, ctx: McpToolContext) {
         const { result, errors, transaction_status } = await updateIssueStatusWorkflow(ctx.scope).run({
           input: { issueId: input.task_id, status: input.status, actor_id: ctx.user?.id ?? null },
         })
-        if (transaction_status === "reverted") {
+        if (transaction_status !== "done") {
           return err(workflowError(errors, "Status update failed"))
         }
         issue = result
@@ -255,7 +255,7 @@ export function registerTaskTools(server: McpServer, ctx: McpToolContext) {
             actor_id: ctx.user?.id ?? null,
           },
         })
-        if (transaction_status === "reverted") {
+        if (transaction_status !== "done") {
           return err(workflowError(errors, "Assignment update failed"))
         }
         issue = result

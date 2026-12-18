@@ -1,7 +1,7 @@
 import type { Response } from "express"
 import { requirePermission } from "@meridianjs/auth"
 import { createInvitationWorkflow } from "../../../../../workflows/create-invitation.js"
-import { assertWorkspaceAccess } from "../../../../utils/workspace-access.js"
+import { assertWorkspaceAccess, isWorkspaceAdmin } from "../../../../utils/workspace-access.js"
 import { ROLES } from "@meridianjs/types"
 
 export const GET = async (req: any, res: Response) => {
@@ -11,7 +11,12 @@ export const GET = async (req: any, res: Response) => {
     { workspace_id: req.params.id },
     { limit: 100 }
   )
-  res.json({ invitations, count })
+  // The token is the invite link: only workspace admins may see it (a member could accept an admin invite)
+  if (await isWorkspaceAdmin(req, req.params.id)) {
+    res.json({ invitations, count })
+    return
+  }
+  res.json({ invitations: (invitations as any[]).map(({ token: _token, ...rest }) => rest), count })
 }
 
 export const POST = async (req: any, res: Response) => {
@@ -70,7 +75,7 @@ export const POST = async (req: any, res: Response) => {
     },
   })
 
-  if (transaction_status === "reverted") {
+  if (transaction_status !== "done") {
     res.status(500).json({ error: { message: errors[0]?.message ?? "Failed to create invitation" } })
     return
   }

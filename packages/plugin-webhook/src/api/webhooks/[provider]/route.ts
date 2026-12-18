@@ -36,8 +36,9 @@ export const POST = async (req: any, res: Response) => {
       provider,
       event_type: String(eventType),
       payload: req.body ?? {},
-      rawBody: (req as any).rawBody ?? null,
-      headers: req.headers,
+      rawBody: (req as any).rawBody?.toString("utf8") ?? null,
+      // Never put credentials into the job queue
+      headers: Object.fromEntries(Object.entries(req.headers).filter(([k]) => k !== "authorization" && k !== "cookie")),
     },
   })
 

@@ -9,7 +9,16 @@ import type { IStorageProvider } from "@meridianjs/types"
  * Multer instance for disk-based file uploads.
  * Files are stored in the given uploadDir.
  */
-export function createUpload(uploadDir: string) {
+const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"])
+const IMAGE_EXT = /\.(png|jpe?g|gif|webp)$/i
+
+/** Multer file filter: with imagesOnly, other files are dropped (req.file stays unset). */
+function fileFilter(imagesOnly: boolean) {
+  return (_req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) =>
+    cb(null, !imagesOnly || (IMAGE_TYPES.has(file.mimetype) && IMAGE_EXT.test(file.originalname)))
+}
+
+export function createUpload(uploadDir: string, imagesOnly = false) {
   const storage = multer.diskStorage({
     destination: (_req, _file, cb) => cb(null, uploadDir),
     filename: (_req, file, cb) => {
@@ -21,7 +30,7 @@ export function createUpload(uploadDir: string) {
     },
   })
 
-  return multer({ storage, limits: { fileSize: 50 * 1024 * 1024 } })
+  return multer({ storage, limits: { fileSize: 50 * 1024 * 1024 }, fileFilter: fileFilter(imagesOnly) })
 }
 
 export interface UploadResult {
@@ -34,13 +43,14 @@ export interface UploadResult {
 
 /**
  * Handles file upload via S3 (if storageProvider is registered) or local disk.
- * Returns null if no file was included in the request.
+ * Returns null if no file was included in the request (or, with imagesOnly, it was not an image).
  */
 export async function processUpload(
   req: any,
   res: any,
   fieldName: string,
-  subDir: string
+  subDir: string,
+  { imagesOnly = false }: { imagesOnly?: boolean } = {},
 ): Promise<UploadResult | null> {
   let storageProvider: IStorageProvider | null = null
   try {
@@ -50,7 +60,7 @@ export async function processUpload(
   }
 
   if (storageProvider) {
-    const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } })
+    const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 }, fileFilter: fileFilter(imagesOnly) })
     await new Promise<void>((resolve, reject) =>
       upload.single(fieldName)(req, res, (err: any) => (err ? reject(err) : resolve()))
     )
@@ -67,7 +77,7 @@ export async function processUpload(
     const rootDir = req.scope.resolve("config")?.rootDir ?? process.cwd()
     const uploadDir = path.join(rootDir, "uploads", subDir)
     mkdirSync(uploadDir, { recursive: true })
-    const upload = createUpload(uploadDir)
+    const upload = createUpload(uploadDir, imagesOnly)
     await new Promise<void>((resolve, reject) =>
       upload.single(fieldName)(req, res, (err: any) => (err ? reject(err) : resolve()))
     )
@@ -97,6 +107,14 @@ export async function deleteUpload(req: any, urlOrKey: string): Promise<void> {
     await storageProvider.delete(urlOrKey).catch(() => {})
   } else {
     const rootDir = req.scope.resolve("config")?.rootDir ?? process.cwd()
-    fs.unlink(path.join(rootDir, urlOrKey), () => {})
+    const file = localUploadPath(rootDir, urlOrKey)
+    if (file) fs.unlink(file, () => {})
   }
+}
+
+/** Absolute path of a local `/uploads/...` URL, or null if it would point outside the uploads folder. */
+export function localUploadPath(rootDir: string, url: string): string | null {
+  const uploads = path.resolve(rootDir, "uploads") + path.sep
+  const file = path.resolve(rootDir, "." + path.sep + url)
+  return file.startsWith(uploads) ? file : null
 }

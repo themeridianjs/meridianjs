@@ -40,7 +40,7 @@ export const PUT = async (req: any, res: Response, next: NextFunction) => {
         const { result: sprint, errors, transaction_status } = await completeSprintWorkflow(req.scope).run({
           input: { sprintId: req.params.id, moveIncompleteToSprintId: req.body.moveIncompleteToSprintId ?? null, actor_id: req.user?.id ?? null },
         })
-        if (transaction_status === "reverted") {
+        if (transaction_status !== "done") {
           const err = errors[0]
           res.status((err as any).status ?? 500).json({ error: { message: err.message } })
           return

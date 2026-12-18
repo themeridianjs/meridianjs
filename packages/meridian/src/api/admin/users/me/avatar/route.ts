@@ -20,9 +20,9 @@ export const POST = async (req: any, res: Response) => {
     return
   }
 
-  const upload = await processUpload(req, res, "avatar", "user-avatars")
+  const upload = await processUpload(req, res, "avatar", "user-avatars", { imagesOnly: true })
   if (!upload) {
-    res.status(400).json({ error: { message: "No file uploaded. Use multipart/form-data with field name 'avatar'." } })
+    res.status(400).json({ error: { message: "No image uploaded. Send a png, jpeg, gif or webp as multipart/form-data field 'avatar'." } })
     return
   }
 

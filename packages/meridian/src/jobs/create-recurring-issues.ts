@@ -2,8 +2,9 @@ import type { MeridianContainer, ScheduledJobConfig } from "@meridianjs/types"
 
 /**
  * Daily cron job that creates one new issue instance for each recurring template
- * whose next_occurrence_date is due today. After creating the instance, advances
- * next_occurrence_date by one period (weekly = +7 days, monthly = +1 month).
+ * whose next_occurrence_date is due today. It first claims the template by advancing
+ * next_occurrence_date one period (weekly = +7 days, monthly = +1 month) only if nobody else
+ * did, so several processes running the job create one instance; a failed create puts it back.
  */
 export default async function fn(container: MeridianContainer): Promise<void> {
   const logger = container.resolve("logger") as any
@@ -37,6 +38,11 @@ export default async function fn(container: MeridianContainer): Promise<void> {
         ? new Date(template.due_date).getTime() - new Date(template.start_date).getTime()
         : null
 
+    const next = new Date(occurrenceDate)
+    if (freq === "weekly") next.setDate(next.getDate() + 7)
+    else next.setMonth(next.getMonth() + 1)
+    if (!(await svc.claimRecurrence(template.id, occurrenceDate, next))) continue
+
     try {
       await svc.createIssueInProject({
         title: `${template.title} [${template.identifier}-${freqLabel}]`,
@@ -54,18 +60,10 @@ export default async function fn(container: MeridianContainer): Promise<void> {
         recurrence_source_id: template.id,
       })
 
-      // Advance next_occurrence_date by one period
-      const next = new Date(occurrenceDate)
-      if (freq === "weekly") {
-        next.setDate(next.getDate() + 7)
-      } else {
-        next.setMonth(next.getMonth() + 1)
-      }
-
-      await svc.updateIssue(template.id, { next_occurrence_date: next })
       created++
       logger.info(`[job:create-recurring-issues] Created instance for ${template.identifier}, next at ${next.toISOString()}`)
     } catch (err: any) {
+      await svc.claimRecurrence(template.id, next, occurrenceDate).catch(() => {})
       logger.error(`[job:create-recurring-issues] Failed to create instance for ${template.identifier}: ${err?.message}`)
     }
   }

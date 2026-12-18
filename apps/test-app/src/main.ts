@@ -14,7 +14,13 @@ fs.mkdirSync(uploadsDir, { recursive: true })
 const app = await bootstrap({ rootDir })
 
 // Serve uploaded files statically at /uploads/*
-app.server.use("/uploads", express.static(path.join(rootDir, "uploads")))
+// Uploads are user content: never let the browser sniff or render non-images on this origin
+app.server.use("/uploads", express.static(path.join(rootDir, "uploads"), {
+  setHeaders: (res, file) => {
+    res.setHeader("X-Content-Type-Options", "nosniff")
+    if (!/\.(png|jpe?g|gif|webp)$/i.test(file)) res.setHeader("Content-Disposition", "attachment")
+  },
+}))
 
 await app.start()
 

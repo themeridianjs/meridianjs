@@ -54,7 +54,7 @@ function LogTimeForm({ onSubmit, isPending, onCancel }: LogTimeFormProps) {
   const [minutes, setMinutes] = useState("")
   const [description, setDescription] = useState("")
   const [loggedDate, setLoggedDate] = useState(
-    new Date().toISOString().split("T")[0]
+    format(new Date(), "yyyy-MM-dd")
   )
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -152,7 +152,7 @@ function EditTimeLogForm({ entry, onSave, onCancel, isPending }: EditTimeLogForm
   const [minutes, setMinutes] = useState(String(totalMins % 60))
   const [description, setDescription] = useState(entry.description ?? "")
   const [loggedDate, setLoggedDate] = useState(
-    entry.logged_date ? new Date(entry.logged_date).toISOString().split("T")[0] : new Date().toISOString().split("T")[0]
+    entry.logged_date ? new Date(entry.logged_date).toISOString().split("T")[0] : format(new Date(), "yyyy-MM-dd")
   )
 
   const handleSubmit = (e: React.FormEvent) => {

@@ -1,6 +1,7 @@
 import type { Response } from "express"
 import { requirePermission } from "@meridianjs/auth"
 import { assertIssueAccess } from "../../../../../utils/issue-access.js"
+import { parseLogDate } from "../../../../../utils/log-date.js"
 
 export const PUT = async (req: any, res: Response) => {
   requirePermission("issue:update")(req, res, async () => {
@@ -17,6 +18,15 @@ export const PUT = async (req: any, res: Response) => {
       return
     }
     const { duration_minutes, description, logged_date } = req.body
+    if (duration_minutes !== undefined && (typeof duration_minutes !== "number" || duration_minutes <= 0)) {
+      res.status(400).json({ error: { message: "duration_minutes must be a positive number." } })
+      return
+    }
+    const loggedDate = parseLogDate(logged_date)
+    if (loggedDate === null) {
+      res.status(400).json({ error: { message: "logged_date must be a YYYY-MM-DD date." } })
+      return
+    }
 
     const before = {
       duration_minutes: entry.duration_minutes,
@@ -27,7 +37,7 @@ export const PUT = async (req: any, res: Response) => {
     const updated = await issueService.updateTimeLog(req.params.logId, {
       duration_minutes,
       description,
-      logged_date: logged_date ? new Date(logged_date) : undefined,
+      logged_date: loggedDate,
     })
 
     const changes: Record<string, { from: unknown; to: unknown }> = {}
@@ -41,7 +51,7 @@ export const PUT = async (req: any, res: Response) => {
       changes.logged_date = { from: before.logged_date, to: logged_date }
     }
 
-    activityService.recordActivity({
+    await activityService.recordActivity({
       entity_type: "issue", entity_id: entry.issue_id,
       actor_id: req.user?.id ?? "system", action: "time_log_updated", workspace_id: entry.workspace_id,
       changes,
@@ -67,7 +77,7 @@ export const DELETE = async (req: any, res: Response) => {
     }
     const deleted = await issueService.deleteTimeLog(req.params.logId)
 
-    activityService.recordActivity({
+    await activityService.recordActivity({
       entity_type: "issue", entity_id: entry.issue_id,
       actor_id: req.user?.id ?? "system", action: "time_log_deleted", workspace_id: entry.workspace_id,
       changes: {

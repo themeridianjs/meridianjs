@@ -7,6 +7,7 @@ import {
   when,
 } from "@meridianjs/workflow-engine"
 import { emitEventStep } from "./emit-event.js"
+import { doneStatusKeys, isDone } from "../api/utils/dashboards.js"
 import { EVENTS } from "@meridianjs/types"
 
 export interface CompleteSprintInput {
@@ -47,17 +48,13 @@ const moveIncompleteIssuesStep = createStep(
   "move-incomplete-issues",
   async (input: { fromSprintId: string; toSprintId: string }, { container }) => {
     const issueSvc = container.resolve("issueModuleService") as any
-    const [issues] = await issueSvc.listAndCountIssues(
-      { sprint_id: input.fromSprintId },
-      { limit: 500 }
-    )
-    const incomplete = issues.filter(
-      (i: any) => i.status !== "done" && i.status !== "cancelled"
-    )
+    // Every issue of the sprint (no 500 cap), and "done" from each project's status categories
+    const issues: any[] = await issueSvc.listIssues({ sprint_id: input.fromSprintId, deleted_at: null }, { limit: Number.MAX_SAFE_INTEGER })
+    const done = await doneStatusKeys(container, [...new Set(issues.map((i) => i.project_id).filter(Boolean))] as string[])
+    const incomplete = issues.filter((i) => !isDone(done, i))
     if (!incomplete.length) return { moved: 0 }
-    await Promise.all(
-      incomplete.map((i: any) => issueSvc.updateIssue(i.id, { sprint_id: input.toSprintId }))
-    )
+    // One at a time: the updates share this request's EntityManager
+    for (const i of incomplete) await issueSvc.updateIssue(i.id, { sprint_id: input.toSprintId })
     return { moved: incomplete.length }
   }
 )

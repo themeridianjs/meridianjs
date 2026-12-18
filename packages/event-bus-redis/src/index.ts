@@ -16,9 +16,8 @@ export interface RedisEventBusOptions {
 }
 
 /**
- * Thrown when a job's event has no handler in this process. Causes BullMQ to
- * retry (and eventually park the job in the failed set) rather than silently
- * marking it complete.
+ * @deprecated No longer thrown — an event nobody subscribes to now completes as a no-op.
+ * Kept so existing imports keep compiling.
  *
  * NOTE: this bus assumes a HOMOGENEOUS deployment — every process loads every
  * subscriber. Heterogeneous worker pools that split subscribers across
@@ -102,12 +101,10 @@ export class RedisEventBus implements IEventBus {
         const eventMsg = job.data as EventMessage
         const handlers = this.handlers.get(eventMsg.name)
         if (!handlers || handlers.size === 0) {
-          // No handler in THIS process. In a homogeneous deployment every
-          // process registers every subscriber, so this only happens for a
-          // genuinely unhandled event or a heterogeneous rollout. Throw so
-          // BullMQ retries (a retry may land on a process that can handle it)
-          // and the job ends up in the failed set — never silently completed.
-          throw new UnhandledEventError(eventMsg.name)
+          // Nobody subscribes to this event (e.g. project.created). Every process registers every
+          // subscriber, so retrying can't help; failing would only fill the capped failed set and
+          // push out real failures.
+          return
         }
 
         // A subscriber that throws must fail the job (BullMQ retry), so do NOT

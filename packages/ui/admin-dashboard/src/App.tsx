@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes, useNavigate, useParams, useLocation } from "react-router-dom"
 import { useEffect, useRef, lazy, Suspense, type ReactNode } from "react"
+import { Home, IndianRupee } from "lucide-react"
 import Logo from "@/components/Logo"
 import { useQueryClient } from "@tanstack/react-query"
 import { useAuth, usePermission } from "@/stores/auth"
@@ -48,12 +49,16 @@ const OrgSettingsPage = lazy(() => import("@/pages/OrgSettingsPage").then(m => (
 const ProfilePage = lazy(() => import("@/pages/ProfilePage").then(m => ({ default: m.ProfilePage })))
 
 const ProjectTimelinePage = lazy(() => import("@/pages/ProjectTimelinePage").then(m => ({ default: m.ProjectTimelinePage })))
+const ProjectFinancePage = lazy(() => import("@/pages/ProjectFinancePage").then(m => ({ default: m.ProjectFinancePage })))
+const OverviewPage = lazy(() => import("@/pages/OverviewPage").then(m => ({ default: m.OverviewPage })))
+const FinancePage = lazy(() => import("@/pages/FinancePage").then(m => ({ default: m.FinancePage })))
 const ProjectHealthPage = lazy(() => import("@/pages/ProjectHealthPage").then(m => ({ default: m.ProjectHealthPage })))
 const HealthReportDetailPage = lazy(() => import("@/pages/HealthReportDetailPage").then(m => ({ default: m.HealthReportDetailPage })))
 const WorkspaceReportingPage = lazy(() => import("@/pages/WorkspaceReportingPage").then(m => ({ default: m.WorkspaceReportingPage })))
 const TimesheetPage = lazy(() => import("@/pages/TimesheetPage").then(m => ({ default: m.TimesheetPage })))
 const ApiTokensPage = lazy(() => import("@/pages/ApiTokensPage").then(m => ({ default: m.ApiTokensPage })))
 const ClientsPage = lazy(() => import("@/pages/ClientsPage").then(m => ({ default: m.ClientsPage })))
+const ResourcePlanningPage = lazy(() => import("@/pages/ResourcePlanningPage").then(m => ({ default: m.ResourcePlanningPage })))
 const TeamDashboardPage = lazy(() => import("@/pages/TeamDashboardPage").then(m => ({ default: m.TeamDashboardPage })))
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -72,7 +77,8 @@ function RequireSuperAdmin({ children }: { children: ReactNode }) {
 function SettingsIndexRedirect() {
   const canOrg = usePermission("org:settings")
   const canRoles = usePermission("role:assign")
-  return <Navigate to={canOrg ? "organization" : canRoles ? "roles" : "salaries"} replace />
+  const canSalaries = usePermission("finance:view_salary")
+  return <Navigate to={canOrg ? "organization" : canRoles ? "roles" : canSalaries ? "salaries" : "/finance?tab=requests"} replace />
 }
 
 function RequirePermission({ perm, children }: { perm: string | string[]; children: ReactNode }) {
@@ -115,7 +121,7 @@ function WorkspaceRedirect() {
     if (workspace) {
       const stillAccessible = workspaces.some((w) => w.id === workspace.id)
       if (stillAccessible) {
-        navigate(`/${workspace.slug}/projects`, { replace: true })
+        navigate("/overview", { replace: true })
         return
       }
       // Stored workspace is no longer accessible — clear it and fall through
@@ -125,7 +131,7 @@ function WorkspaceRedirect() {
     if (workspaces.length > 0) {
       const w = workspaces[0]
       setWorkspace({ id: w.id, name: w.name, slug: w.slug, logo_url: w.logo_url })
-      navigate(`/${w.slug}/projects`, { replace: true })
+      navigate("/overview", { replace: true })
     } else {
       navigate("/awaiting-access", { replace: true })
     }
@@ -282,6 +288,32 @@ export function App() {
         <Route index element={<ReportingPage />} />
       </Route>
 
+      {/* Landing page: overview + PM dashboard */}
+      <Route
+        path="/overview"
+        element={
+          <RequireAuth>
+            <ReportingLayout icon={Home} title="Overview" subtitle="Your day & the agency" />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">Loading…</div>}><OverviewPage /></Suspense>} />
+      </Route>
+
+      {/* Agency finance: profitability + budget requests */}
+      <Route
+        path="/finance"
+        element={
+          <RequireAuth>
+            <RequirePermission perm={["finance:view_all", "finance:view_project_totals", "finance:view_salary", "finance:manage"]}>
+              <ReportingLayout icon={IndianRupee} title="Finance" subtitle="Profitability & budgets" />
+            </RequirePermission>
+          </RequireAuth>
+        }
+      >
+        <Route index element={<Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">Loading…</div>}><FinancePage /></Suspense>} />
+      </Route>
+
       {/* Team Dashboard — admin/privileged only */}
       <Route
         path="/team"
@@ -301,7 +333,7 @@ export function App() {
         path="/settings"
         element={
           <RequireAuth>
-            <RequirePermission perm={["org:settings", "role:assign", "finance:view_salary"]}>
+            <RequirePermission perm={["org:settings", "role:assign", "finance:view_salary", "finance:manage"]}>
               <OrgSettingsLayout />
             </RequirePermission>
           </RequireAuth>
@@ -311,6 +343,7 @@ export function App() {
         <Route path="organization" element={<RequirePermission perm="org:settings"><OrgSettingsPage /></RequirePermission>} />
         <Route path="roles" element={<RequirePermission perm="role:assign"><RolesPage /></RequirePermission>} />
         <Route path="salaries" element={<RequirePermission perm="finance:view_salary"><SalariesPage /></RequirePermission>} />
+        <Route path="budget-requests" element={<Navigate to="/finance?tab=requests" replace />} />
         <Route path="reports" element={<RequireSuperAdmin><OrgReportsPage /></RequireSuperAdmin>} />
       </Route>
       <Route path="/org/*" element={<Navigate to="/settings" replace />} />
@@ -413,6 +446,7 @@ export function App() {
           <Route path="timeline" element={<Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">Loading…</div>}><ProjectTimelinePage /></Suspense>} />
           <Route path="access" element={<ProjectAccessPage />} />
           <Route path="reports" element={<ProjectReportsPage />} />
+          <Route path="finance" element={<Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">Loading…</div>}><ProjectFinancePage /></Suspense>} />
           <Route path="activity" element={<ProjectActivityPage />} />
           <Route path="health" element={<Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">Loading…</div>}><ProjectHealthPage /></Suspense>} />
           <Route path="health/:reportId" element={<Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">Loading…</div>}><HealthReportDetailPage /></Suspense>} />
@@ -421,6 +455,7 @@ export function App() {
         <Route path="projects/:projectKey/request-access" element={<RequestProjectAccessPage />} />
         <Route path="clients" element={<RequirePermission perm={["client:view", "client:view_all"]}><ClientsPage /></RequirePermission>} />
         <Route path="clients/:clientId" element={<Navigate to="../settings" replace />} />
+        <Route path="resource-planning" element={<RequirePermission perm="resource:view"><ResourcePlanningPage /></RequirePermission>} />
         <Route path="my-tasks" element={<MyTasksPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="reporting" element={<Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">Loading…</div>}><WorkspaceReportingPage /></Suspense>} />

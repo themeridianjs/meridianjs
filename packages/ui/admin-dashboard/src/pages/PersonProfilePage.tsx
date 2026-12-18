@@ -4,7 +4,7 @@ import { format } from "date-fns"
 import { toast } from "sonner"
 import { useAuth, usePermission } from "@/stores/auth"
 import {
-  usePersonProfile, useUpdateDesignation, useSetAttendance, useClearAttendance,
+  usePersonProfile, useUpdateProfileField, useSetAttendance, useClearAttendance,
   type AttendanceDay,
 } from "@/api/hooks/usePeople"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -17,7 +17,7 @@ import { StatusBadge, CheckInOutButton, time } from "@/components/people/Attenda
 const initials = (name: string) => name.split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase()
 const dayLabel = (d: string) => format(new Date(`${d}T00:00:00`), "EEE, MMM d")
 
-/** /people/:userId — anyone can view; org:settings edits designation and status. */
+/** /people/:userId — anyone can view; org:settings edits designation, department and status. */
 export function PersonProfilePage() {
   const { userId = "" } = useParams<{ userId: string }>()
   const { user: me } = useAuth()
@@ -46,7 +46,10 @@ export function PersonProfilePage() {
         </div>
 
         <Row label="Designation">
-          {canEdit ? <DesignationEditor userId={profile.id} value={profile.designation} /> : <span className="text-sm">{profile.designation ?? "—"}</span>}
+          {canEdit ? <FieldEditor userId={profile.id} field="designation" value={profile.designation} placeholder="e.g. Senior Designer" /> : <span className="text-sm">{profile.designation ?? "—"}</span>}
+        </Row>
+        <Row label="Department">
+          {canEdit ? <FieldEditor userId={profile.id} field="department" value={profile.department} placeholder="e.g. Design" /> : <span className="text-sm">{profile.department ?? "—"}</span>}
         </Row>
 
         <Row label="Today">
@@ -91,18 +94,24 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   )
 }
 
-function DesignationEditor({ userId, value }: { userId: string; value: string | null }) {
+function FieldEditor({ userId, field, value, placeholder }: {
+  userId: string
+  field: "designation" | "department"
+  value: string | null
+  placeholder: string
+}) {
   const [draft, setDraft] = useState<string | null>(null)
-  const update = useUpdateDesignation(userId)
+  const update = useUpdateProfileField(userId, field)
+  const name = field === "designation" ? "Designation" : "Department"
   const current = draft ?? value ?? ""
   const save = () =>
     update.mutate(current.trim() || null, {
-      onSuccess: () => { toast.success("Designation updated"); setDraft(null) },
-      onError: (e: any) => toast.error(e?.message ?? "Failed to update designation"),
+      onSuccess: () => { toast.success(`${name} updated`); setDraft(null) },
+      onError: (e: any) => toast.error(e?.message ?? `Failed to update ${name.toLowerCase()}`),
     })
   return (
     <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); save() }}>
-      <Input aria-label="Designation" className="h-8 max-w-xs" maxLength={100} value={current} placeholder="e.g. Senior Designer" onChange={(e) => setDraft(e.target.value)} />
+      <Input aria-label={name} className="h-8 max-w-xs" maxLength={100} value={current} placeholder={placeholder} onChange={(e) => setDraft(e.target.value)} />
       {draft !== null && draft !== (value ?? "") && (
         <>
           <Button type="submit" size="sm" className="h-8" disabled={update.isPending}>Save</Button>

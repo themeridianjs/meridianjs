@@ -18,6 +18,17 @@ export const POST = async (req: any, res: Response, next: NextFunction) => {
         return
       }
 
+      // Same rank rule as workspace invites: only super-admins create super-admins, only admins create admins
+      const callerRoles: string[] = req.user?.roles ?? []
+      if (role === ROLES.SUPER_ADMIN && !callerRoles.includes(ROLES.SUPER_ADMIN)) {
+        res.status(403).json({ error: { message: "Only super-admins can invite users with the super-admin role" } })
+        return
+      }
+      if (role === ROLES.ADMIN && !callerRoles.includes(ROLES.SUPER_ADMIN) && !callerRoles.includes(ROLES.ADMIN)) {
+        res.status(403).json({ error: { message: "Only admins can invite users with elevated roles" } })
+        return
+      }
+
       const normalizedEmail = email.trim().toLowerCase()
 
       // Check if an active user with this email already exists

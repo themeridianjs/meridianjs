@@ -42,7 +42,7 @@ process.exit(0)
     await execa("node", ["--import", "tsx/esm", scriptPath], {
       cwd: rootDir,
       stdio: "pipe",
-      env: { ...process.env, NODE_ENV: "development" },
+      env: { ...process.env, NODE_ENV: "development", MERIDIAN_DB_SYNC: "1" }, // schema sync is opt-in
     })
     spinner.succeed("Database schema synchronized")
   } catch (err: any) {

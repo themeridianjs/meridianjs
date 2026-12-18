@@ -404,6 +404,15 @@ export function KanbanBoard({
     }
   }
 
+  // A cancelled drag (Escape, pointer lost) never reaches handleDragEnd; without this the board stops syncing
+  const handleDragCancel = () => {
+    setActiveIssue(null)
+    setDraggingColumnId(null)
+    dragSourceColRef.current = null
+    isDraggingRef.current = false
+    setColumns(groupByStatus(issues, statuses))
+  }
+
   // ── Delete status ───────────────────────────────────────────────────────────
 
   const handleDeleteStatus = (status: ProjectStatus) => {
@@ -470,6 +479,7 @@ export function KanbanBoard({
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
+      onDragCancel={handleDragCancel}
     >
       <div className="flex gap-4 min-h-full overflow-x-auto px-6 py-4 pb-6">
         <SortableContext items={columnOrder} strategy={horizontalListSortingStrategy}>

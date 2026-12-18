@@ -25,7 +25,8 @@ export function createServer(
   // ── Middleware ─────────────────────────────────────────────────────────────
 
   // Parse JSON bodies (up to 10mb for attachments)
-  app.use(express.json({ limit: "10mb" }))
+  // rawBody keeps the exact bytes for webhook signature (HMAC) checks
+  app.use(express.json({ limit: "10mb", verify: (req, _res, buf) => { (req as any).rawBody = buf } }))
   app.use(express.urlencoded({ extended: true, limit: "10mb" }))
   app.use(cookieParser())
 

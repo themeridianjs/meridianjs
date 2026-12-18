@@ -1,6 +1,6 @@
 {
   "name": "@meridianjs/plugin-zoho-people",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Meridian plugin: sync employee attendance (check-in/out, leave) from Zoho People",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -20,7 +20,7 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@meridianjs/auth": "^2.7.3",
+    "@meridianjs/auth": "^2.7.4",
     "@meridianjs/types": "^2.7.3",
     "zod": "^3.24.0"
   },

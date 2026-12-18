@@ -26,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { SearchableSelect } from "@/components/ui/searchable-select"
 
 interface AddSpentTimeDialogProps {
   open: boolean
@@ -118,25 +119,19 @@ export function AddSpentTimeDialog({ open, onOpenChange, defaultDate }: AddSpent
           {/* Project selector */}
           <div className="grid gap-1.5">
             <Label htmlFor="ts-project">Project</Label>
-            <Select
+            <SearchableSelect
+              aria-label="Project"
               value={projectId}
               onValueChange={(val) => {
                 setProjectId(val)
                 setIssueId("")
                 setIssueSearch("")
               }}
-            >
-              <SelectTrigger id="ts-project">
-                <SelectValue placeholder="Select a project" />
-              </SelectTrigger>
-              <SelectContent>
-                {projects.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.identifier} — {p.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              placeholder="Select a project"
+              searchPlaceholder="Search projects…"
+              emptyText="No projects found."
+              options={projects.map((p) => ({ value: p.id, label: `${p.identifier} — ${p.name}` }))}
+            />
           </div>
 
           {/* Issue selector with search */}

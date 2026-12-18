@@ -39,7 +39,15 @@ export async function syncAttendance(
     if (!userId) { unmatched.add(day.email); continue }
     matched += 1
     const patch = toAttendancePatch(day, opts.timezone)
-    if (!patch) { skipped += 1; continue }
+    if (!patch) {
+      // Zoho has nothing now; if we stored leave from Zoho earlier, it was cancelled there — clear it
+      const prev = await attendance.getDay(userId, day.date)
+      if (prev?.updated_by === "zoho" && String(prev.status).includes("leave")) {
+        if (!dryRun) await attendance.clearDay(userId, day.date)
+        written += 1
+      } else skipped += 1
+      continue
+    }
     if (!dryRun) await attendance.upsertDay(userId, day.date, { ...patch, updated_by: "zoho" })
     written += 1
   }

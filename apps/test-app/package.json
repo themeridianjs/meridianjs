@@ -24,8 +24,8 @@
     "@meridianjs/meridian": "*",
     "@meridianjs/notification": "*",
     "@meridianjs/plugin-mcp": "*",
-    "@meridianjs/plugin-zoho-people": "*",
     "@meridianjs/plugin-webhook": "*",
+    "@meridianjs/plugin-zoho-people": "*",
     "@meridianjs/project": "*",
     "@meridianjs/project-member": "*",
     "@meridianjs/sprint": "*",
@@ -34,9 +34,7 @@
     "@meridianjs/user": "*",
     "@meridianjs/workflow-engine": "*",
     "@meridianjs/workspace": "*",
-    "@meridianjs/workspace-member": "*",
-    "@types/multer": "2.0.0",
-    "multer": "2.0.2"
+    "@meridianjs/workspace-member": "*"
   },
   "devDependencies": {
     "ts-node": "10.9.2",

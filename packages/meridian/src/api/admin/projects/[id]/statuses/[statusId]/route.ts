@@ -34,7 +34,7 @@ export const PUT = async (req: any, res: Response) => {
     for (const key of Object.keys(payload)) {
       changes[key] = { from: oldValues[key], to: payload[key] }
     }
-    activityService.recordActivity({
+    await activityService.recordActivity({
       entity_type: "project", entity_id: req.params.id,
       actor_id: req.user?.id ?? "system", action: "status_updated",
       workspace_id: project.workspace_id, changes,
@@ -64,7 +64,7 @@ export const DELETE = async (req: any, res: Response) => {
     return
   }
   await svc.deleteProjectStatus(req.params.statusId)
-  activityService.recordActivity({
+  await activityService.recordActivity({
     entity_type: "project", entity_id: req.params.id,
     actor_id: req.user?.id ?? "system", action: "status_deleted",
     workspace_id: project.workspace_id,

@@ -30,12 +30,13 @@ import { cn } from "@/lib/utils"
 import { CopyButton } from "./CopyButton"
 import { useWorkspaceLabel } from "@/api/hooks/useAppConfig"
 
-type DialogMode = "existing" | "invite"
+export type DialogMode = "existing" | "invite"
 
 interface InviteMemberDialogProps {
   open: boolean
   onClose: () => void
   workspaceId: string
+  initialMode?: DialogMode
 }
 
 function AppRoleSelect({
@@ -52,7 +53,10 @@ function AppRoleSelect({
   return (
     <Select value={value || "none"} onValueChange={(v) => onChange(v === "none" ? "" : v)}>
       <SelectTrigger className="h-9">
-        <SelectValue placeholder="No custom role" />
+        {/* Name only: the item's description would overflow the trigger */}
+        <SelectValue placeholder="No custom role">
+          {appRoles.find((r) => r.id === value)?.name ?? "No custom role"}
+        </SelectValue>
       </SelectTrigger>
       <SelectContent>
         <SelectItem value="none">
@@ -73,9 +77,9 @@ function AppRoleSelect({
   )
 }
 
-export function InviteMemberDialog({ open, onClose, workspaceId }: InviteMemberDialogProps) {
+export function InviteMemberDialog({ open, onClose, workspaceId, initialMode = "existing" }: InviteMemberDialogProps) {
   const label = useWorkspaceLabel()
-  const [mode, setMode] = useState<DialogMode>("existing")
+  const [mode, setMode] = useState<DialogMode>(initialMode)
   // Existing-user mode state
   const [search, setSearch] = useState("")
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([])
@@ -107,9 +111,9 @@ export function InviteMemberDialog({ open, onClose, workspaceId }: InviteMemberD
       setEmail("")
       setInviteAppRoleId("")
       setCreatedInvitation(null)
-      setMode("existing")
+      setMode(initialMode)
     }
-  }, [open])
+  }, [open, initialMode])
 
   const handleAddExisting = () => {
     if (selectedUserIds.length === 0) return
