@@ -72,5 +72,7 @@ export default defineConfig({
     { resolve: "@meridianjs/meridian" },
     // MCP server at /mcp — LLM clients authenticate with personal access tokens
     { resolve: "@meridianjs/plugin-mcp" },
+    // Attendance sync from Zoho People (needs ZOHO_CLIENT_ID / ZOHO_CLIENT_SECRET / ZOHO_REFRESH_TOKEN)
+    { resolve: "@meridianjs/plugin-zoho-people" },
   ],
 })
