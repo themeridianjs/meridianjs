@@ -28,6 +28,20 @@ export interface CreateProjectInput {
   actor_id?: string | null
   initial_statuses?: InitialStatus[]
   metadata?: Record<string, unknown> | null
+  commercials?: ProjectCommercials
+}
+
+/** BRD project fields (hours, type, client, PM/PE). Money is in the finance module. */
+export interface ProjectCommercials {
+  client_id?: string | null
+  project_type?: "retainer" | "fixed" | "tm" | null
+  monthly_hours?: number | null
+  total_hours?: number | null
+  hours_carry_forward?: boolean
+  manager_id?: string | null
+  executive_id?: string | null
+  start_date?: Date | string | null
+  end_date?: Date | string | null
 }
 
 const DEFAULT_STATUSES: InitialStatus[] = [
@@ -69,6 +83,7 @@ const createProjectStep = createStep(
       color: input.color ?? null,
       owner_id: input.owner_id ?? null,
       metadata: input.metadata ?? null,
+      ...(input.commercials ?? {}),
     })
     return new StepResponse(project, { projectId: project.id })
   },

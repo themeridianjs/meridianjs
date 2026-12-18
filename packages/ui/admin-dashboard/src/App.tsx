@@ -51,6 +51,8 @@ const HealthReportDetailPage = lazy(() => import("@/pages/HealthReportDetailPage
 const WorkspaceReportingPage = lazy(() => import("@/pages/WorkspaceReportingPage").then(m => ({ default: m.WorkspaceReportingPage })))
 const TimesheetPage = lazy(() => import("@/pages/TimesheetPage").then(m => ({ default: m.TimesheetPage })))
 const ApiTokensPage = lazy(() => import("@/pages/ApiTokensPage").then(m => ({ default: m.ApiTokensPage })))
+const ClientsPage = lazy(() => import("@/pages/ClientsPage").then(m => ({ default: m.ClientsPage })))
+const ClientDetailPage = lazy(() => import("@/pages/ClientDetailPage").then(m => ({ default: m.ClientDetailPage })))
 const TeamDashboardPage = lazy(() => import("@/pages/TeamDashboardPage").then(m => ({ default: m.TeamDashboardPage })))
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -65,8 +67,8 @@ function RequireSuperAdmin({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
-function RequirePermission({ perm, children }: { perm: string; children: ReactNode }) {
-  if (!usePermission(perm)) return <Navigate to="/" replace />
+function RequirePermission({ perm, children }: { perm: string | string[]; children: ReactNode }) {
+  if (!usePermission(...[perm].flat())) return <Navigate to="/" replace />
   return <>{children}</>
 }
 
@@ -382,6 +384,8 @@ export function App() {
         </Route>
         {/* Sibling of ProjectLayout — renders in AppShell without the project tab bar */}
         <Route path="projects/:projectKey/request-access" element={<RequestProjectAccessPage />} />
+        <Route path="clients" element={<RequirePermission perm={["client:view", "client:view_all"]}><ClientsPage /></RequirePermission>} />
+        <Route path="clients/:clientId" element={<RequirePermission perm={["client:view", "client:view_all"]}><ClientDetailPage /></RequirePermission>} />
         <Route path="my-tasks" element={<MyTasksPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="reporting" element={<Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">Loading…</div>}><WorkspaceReportingPage /></Suspense>} />

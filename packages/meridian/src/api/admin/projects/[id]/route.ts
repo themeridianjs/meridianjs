@@ -1,4 +1,6 @@
 import type { Response, NextFunction } from "express"
+import { projectCommercialsSchema, zodMessage } from "../../../utils/client-schemas.js"
+import { ensureManagerAndExecutive } from "../../../utils/project-team.js"
 import { requirePermission } from "@meridianjs/auth"
 import { hasProjectAccess } from "../../../utils/project-access.js"
 
@@ -29,7 +31,25 @@ export const PUT = async (req: any, res: Response, next: NextFunction) => {
       if (icon !== undefined) updates.icon = icon
       if (color !== undefined) updates.color = color
       if (metadata !== undefined) updates.metadata = metadata
+      const commercials = projectCommercialsSchema.safeParse(req.body)
+      if (!commercials.success) {
+        res.status(400).json({ error: { message: zodMessage(commercials.error) } })
+        return
+      }
+      Object.assign(updates, commercials.data)
+      if (req.body.client_id !== undefined) {
+        const current = await projectService.retrieveProject(req.params.id)
+        if (req.body.client_id) {
+          const client = await (req.scope.resolve("clientModuleService") as any).retrieveClient(req.body.client_id).catch(() => null)
+          if (!client || client.workspace_id !== current.workspace_id) {
+            res.status(400).json({ error: { message: "client_id does not belong to this workspace" } })
+            return
+          }
+        }
+        updates.client_id = req.body.client_id || null
+      }
       const project = await projectService.updateProject(req.params.id, updates)
+      await ensureManagerAndExecutive(req.scope.resolve("projectMemberModuleService"), project.id, commercials.data)
       await activityService.recordActivity({
         entity_type: "project", entity_id: req.params.id,
         actor_id: req.user?.id ?? "system", action: "updated", workspace_id: project.workspace_id,

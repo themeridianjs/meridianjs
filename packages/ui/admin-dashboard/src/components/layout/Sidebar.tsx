@@ -15,6 +15,7 @@ import {
   Users,
   Lock,
   Clock,
+  Building2,
 } from "lucide-react"
 import { toast } from "sonner"
 import { useProjects } from "@/api/hooks/useProjects"
@@ -382,6 +383,7 @@ export function AppSidebar({ ...props }: SidebarProps) {
   const isTeamDashboardActive = location.pathname.startsWith("/team")
   const isOrgSettingsActive = location.pathname.startsWith("/org/settings")
   const canSeeTeam = usePermission("workspace:admin")
+  const canSeeClients = usePermission("client:view", "client:view_all")
   const canOrgSettings = usePermission("org:settings")
   const canAssignRoles = usePermission("role:assign")
 
@@ -409,8 +411,9 @@ export function AppSidebar({ ...props }: SidebarProps) {
               </SidebarMenuItem>
 
               {/* BRD main menu, in order. Items gated by `requires` (same rule as the server).
-                  Overview, Clients, Resource Planning and Finance are added with their phases. */}
+                  Overview, Resource Planning and Finance are added with their phases. */}
               {[
+                { to: `/${ws}/clients`, label: "Clients", icon: Building2, active: location.pathname.startsWith(`/${ws}/clients`), show: canSeeClients },
                 { to: `/${ws}/projects`, label: "Projects", icon: Layers, active: isProjectsActive, badge: projectPendingCount, end: true },
                 { to: `/${ws}/my-tasks`, label: "Tickets & Tasks", icon: CheckSquare, active: isMyTasksActive },
                 { to: "/team", label: "Teams", icon: Users, active: isTeamDashboardActive, show: canSeeTeam },
