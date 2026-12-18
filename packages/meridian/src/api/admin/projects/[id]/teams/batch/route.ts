@@ -1,5 +1,6 @@
 import type { Response, NextFunction } from "express"
 import { requirePermission } from "@meridianjs/auth"
+import { requireProjectManage } from "../../../../../utils/project-access.js"
 
 export const POST = async (req: any, res: Response, next: NextFunction) => {
   requirePermission("project:manage_access")(req, res, async () => {
@@ -15,14 +16,8 @@ export const POST = async (req: any, res: Response, next: NextFunction) => {
         return
       }
 
-      const projectRef = req.params.id
-      const project =
-        (await projectService.retrieveProject(projectRef).catch(() => null)) ??
-        (await projectService.retrieveProjectByIdentifier?.(projectRef).catch(() => null))
-      if (!project) {
-        res.status(404).json({ error: { message: `Project "${projectRef}" not found` } })
-        return
-      }
+      const project = await requireProjectManage(req, res)
+      if (!project) return
 
       let added = 0
       let skipped = 0

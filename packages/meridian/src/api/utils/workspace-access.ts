@@ -51,6 +51,13 @@ export async function assertWorkspaceAdmin(req: any, res: Response): Promise<boo
   return true
 }
 
+/** True for global admins and admins of the given workspace. */
+export async function isWorkspaceAdmin(req: any, workspaceId: string): Promise<boolean> {
+  if (isGlobalAdmin(req)) return true
+  const membership = await (req.scope.resolve("workspaceMemberModuleService") as any).getMembership(workspaceId, req.user?.id)
+  return membership?.role === ROLES.ADMIN
+}
+
 export function isSuperAdminOrgScope(req: any): boolean {
   const roles: string[] = req.user?.roles ?? []
   return roles.includes(ROLES.SUPER_ADMIN) && req.query.org_scope === "true"

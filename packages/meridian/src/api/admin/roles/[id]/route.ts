@@ -1,5 +1,6 @@
 import type { Response, NextFunction } from "express"
 import { requirePermission } from "@meridianjs/auth"
+import { ungrantable, ungrantableMessage } from "../../../utils/role-guard.js"
 
 export const GET = async (req: any, res: Response) => {
   const appRoleService = req.scope.resolve("appRoleModuleService") as any
@@ -15,7 +16,14 @@ export const PUT = async (req: any, res: Response, next: NextFunction) => {
       const updates: Record<string, unknown> = {}
       if (name !== undefined) updates.name = name.trim()
       if (description !== undefined) updates.description = description
-      if (permissions !== undefined) updates.permissions = Array.isArray(permissions) ? permissions : []
+      if (permissions !== undefined) {
+        const missing = ungrantable(req, permissions)
+        if (missing.length) {
+          res.status(403).json({ error: { message: ungrantableMessage(missing) } })
+          return
+        }
+        updates.permissions = Array.isArray(permissions) ? permissions : []
+      }
 
       const role = await appRoleService.updateAppRole(req.params.id, updates)
       res.json({ role })

@@ -7,9 +7,9 @@ export const POST = async (req: any, res: Response) => {
   requirePermission("workspace:update")(req, res, async () => {
     if (!await assertWorkspaceAccess(req, res)) return
 
-    const upload = await processUpload(req, res, "logo", "workspace-logos")
+    const upload = await processUpload(req, res, "logo", "workspace-logos", { imagesOnly: true })
     if (!upload) {
-      res.status(400).json({ error: { message: "No file uploaded. Use multipart/form-data with field name 'logo'." } })
+      res.status(400).json({ error: { message: "No image uploaded. Send a png, jpeg, gif or webp as multipart/form-data field 'logo'." } })
       return
     }
 

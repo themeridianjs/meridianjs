@@ -63,4 +63,11 @@ function validateConfig(config: MeridianConfig): void {
   if (!config.projectConfig.jwtSecret) {
     throw new Error("meridian.config.projectConfig: missing required field 'jwtSecret'")
   }
+  // The scaffold's placeholder is public: anyone could sign admin tokens with it
+  if (config.projectConfig.jwtSecret === "changeme-replace-in-production") {
+    throw new Error("meridian.config.projectConfig.jwtSecret is the scaffold placeholder — set JWT_SECRET to a long random value")
+  }
+  if (config.projectConfig.jwtSecret.length < 32) {
+    console.warn("[meridian] jwtSecret is shorter than 32 characters — use a long random value (e.g. `openssl rand -hex 32`)")
+  }
 }

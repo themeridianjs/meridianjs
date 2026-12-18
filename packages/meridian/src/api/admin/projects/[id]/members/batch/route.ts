@@ -1,5 +1,6 @@
 import type { Response, NextFunction } from "express"
 import { requirePermission } from "@meridianjs/auth"
+import { requireProjectManage } from "../../../../../utils/project-access.js"
 import { EVENTS, PROJECT_ROLES } from "@meridianjs/types"
 
 export const POST = async (req: any, res: Response, next: NextFunction) => {
@@ -17,14 +18,12 @@ export const POST = async (req: any, res: Response, next: NextFunction) => {
         return
       }
 
-      const projectRef = req.params.id
-      const project =
-        (await projectService.retrieveProject(projectRef).catch(() => null)) ??
-        (await projectService.retrieveProjectByIdentifier?.(projectRef).catch(() => null))
-      if (!project) {
-        res.status(404).json({ error: { message: `Project "${projectRef}" not found` } })
+      if (role !== undefined && !Object.values(PROJECT_ROLES).includes(role)) {
+        res.status(400).json({ error: { message: `role must be one of: ${Object.values(PROJECT_ROLES).join(", ")}` } })
         return
       }
+      const project = await requireProjectManage(req, res)
+      if (!project) return
 
       const memberRole = role ?? PROJECT_ROLES.MEMBER
       let added = 0

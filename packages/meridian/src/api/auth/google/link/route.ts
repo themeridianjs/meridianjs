@@ -24,7 +24,7 @@ export const GET = async (req: any, res: Response) => {
   const config = req.scope.resolve("config") as any
   const jwtSecret = config?.projectConfig?.jwtSecret as string
 
-  let payload: { sub?: string; id?: string }
+  let payload: { sub?: string; id?: string; jti?: string; purpose?: string }
   try {
     payload = jwt.verify(token, jwtSecret, { algorithms: ["HS256"] }) as any
   } catch {
@@ -35,6 +35,13 @@ export const GET = async (req: any, res: Response) => {
   const userId = (payload.sub ?? payload.id) as string | undefined
   if (!userId) {
     res.status(401).json({ error: { message: "Invalid token: missing user id" } })
+    return
+  }
+  // Same rule as authenticateJWT: only a live login session may link a Google account
+  const sessionOk = !!payload.jti && !payload.purpose &&
+    await (req.scope.resolve("userModuleService") as any).isSessionValid(payload.jti).catch(() => false)
+  if (!sessionOk) {
+    res.status(401).json({ error: { message: "Session revoked or expired" } })
     return
   }
 

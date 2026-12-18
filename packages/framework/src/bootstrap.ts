@@ -1,5 +1,6 @@
 import path from "node:path"
 import http from "node:http"
+import { existsSync } from "node:fs"
 import type { Express } from "express"
 import { createMeridianContainer } from "./container.js"
 import { loadConfig } from "./config-loader.js"
@@ -189,20 +190,12 @@ async function loadMiddlewares(
     path.join(apiDir, "middlewares.mjs"),
   ]
 
-  let mod: Record<string, unknown> | null = null
+  // The file is optional, but once it exists any import error must stop the boot: swallowing it
+  // would start the server with no auth middleware on /admin.
+  const file = candidates.find((c) => existsSync(c))
+  if (!file) return
   const { pathToFileURL } = await import("node:url")
-  for (const candidate of candidates) {
-    try {
-      mod = await import(pathToFileURL(candidate).href)
-      break
-    } catch (err: any) {
-      if (err.code !== "ERR_MODULE_NOT_FOUND" && err.code !== "MODULE_NOT_FOUND") throw err
-    }
-  }
-  if (!mod) {
-    // middlewares file is optional
-    return
-  }
+  const mod: Record<string, unknown> = await import(pathToFileURL(file).href)
 
   const config = mod.default as { routes: Array<{ matcher: string | RegExp; middlewares: any[] }> } | undefined
   if (!config?.routes) return

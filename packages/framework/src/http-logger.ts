@@ -28,7 +28,8 @@ export function httpLoggerMiddleware() {
     const start = Date.now()
     res.on("finish", () => {
       const duration = Date.now() - start
-      const line = `[${timestamp()}] ${green("http:")} ${req.method} ${req.originalUrl} ${dim(`(${duration} ms)`)} ${colorStatus(res.statusCode)}\n`
+      // No query string: SSE passes the JWT as ?token=
+      const line = `[${timestamp()}] ${green("http:")} ${req.method} ${req.originalUrl.split("?")[0]} ${dim(`(${duration} ms)`)} ${colorStatus(res.statusCode)}\n`
       process.stdout.write(line)
     })
     next()

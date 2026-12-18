@@ -2,7 +2,7 @@ import type { Response, NextFunction } from "express"
 import { projectCommercialsSchema, zodMessage } from "../../../utils/client-schemas.js"
 import { ensureManagerAndExecutive } from "../../../utils/project-team.js"
 import { requirePermission } from "@meridianjs/auth"
-import { hasProjectAccess } from "../../../utils/project-access.js"
+import { hasProjectAccess, requireProjectManage } from "../../../utils/project-access.js"
 
 export const GET = async (req: any, res: Response) => {
   const projectService = req.scope.resolve("projectModuleService") as any
@@ -20,6 +20,7 @@ export const GET = async (req: any, res: Response) => {
 export const PUT = async (req: any, res: Response, next: NextFunction) => {
   requirePermission("project:update")(req, res, async () => {
     try {
+      if (!(await requireProjectManage(req, res))) return
       const projectService = req.scope.resolve("projectModuleService") as any
       const activityService = req.scope.resolve("activityModuleService") as any
       const { name, description, status, visibility, icon, color, metadata } = req.body
@@ -54,6 +55,7 @@ export const PUT = async (req: any, res: Response, next: NextFunction) => {
 export const DELETE = async (req: any, res: Response, next: NextFunction) => {
   requirePermission("project:delete")(req, res, async () => {
     try {
+      if (!(await requireProjectManage(req, res))) return
       const projectService = req.scope.resolve("projectModuleService") as any
       await projectService.softDeleteProject(req.params.id)
       res.status(204).send()

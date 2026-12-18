@@ -335,6 +335,8 @@ export class AuthModuleService extends MeridianService({}) {
     const resetToken = randomBytes(32).toString("hex")
     const payload = { sub: user.id, purpose: "password_reset", jti: resetToken }
     const signedToken = jwt.sign(payload, config.projectConfig.jwtSecret, { expiresIn: "30m" })
+    // Stored like a session so the link works once: resetPassword checks it, then revokes it
+    await userService.createSession(resetToken, user.id, new Date(Date.now() + 30 * 60_000))
 
     return { token: signedToken, userId: user.id, email: user.email }
   }
@@ -344,7 +346,7 @@ export class AuthModuleService extends MeridianService({}) {
     const config = this.container.resolve<MeridianConfig>("config")
     const userService = this.container.resolve<any>("userModuleService")
 
-    let payload: { sub: string; purpose: string }
+    let payload: { sub: string; purpose: string; jti?: string }
     try {
       payload = jwt.verify(token, config.projectConfig.jwtSecret, { algorithms: ["HS256"] }) as any
     } catch (err: any) {
@@ -357,6 +359,9 @@ export class AuthModuleService extends MeridianService({}) {
     if (payload.purpose !== "password_reset") {
       throw Object.assign(new Error("Invalid reset link"), { status: 400 })
     }
+    if (!payload.jti || !(await userService.isSessionValid(payload.jti))) {
+      throw Object.assign(new Error("This reset link was already used. Please request a new one."), { status: 400 })
+    }
 
     const user = await userService.retrieveUser(payload.sub)
     if (!user || user.deleted_at || !user.is_active) {
@@ -364,6 +369,7 @@ export class AuthModuleService extends MeridianService({}) {
     }
 
     const password_hash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS)
+    await userService.revokeSession(payload.jti)
     await userService.updateUser(payload.sub, { password_hash })
 
     // Revoke all existing sessions so the old password can't be used
