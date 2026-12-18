@@ -33,10 +33,16 @@ export const GET = async (req: any, res: Response) => {
     ? await workspaceService.retrieveWorkspace(invitation.workspace_id)
     : null
 
+  // Same display rule as the invite email: the app role's name when one was chosen
+  const appRoleName = invitation.app_role_id
+    ? await (req.scope.resolve("appRoleModuleService") as any).retrieveAppRole(invitation.app_role_id).then((r: any) => r.name as string, () => null)
+    : null
+
   res.json({
     invitation: {
       id: invitation.id,
       role: invitation.role,
+      app_role_name: appRoleName,
       email: invitation.email,
       status: invitation.status,
     },
@@ -141,6 +147,12 @@ export const POST = async (req: any, res: Response) => {
   }
 
   await assignDefaultUserRole(req, authResult.user.id, invitation.app_role_id)
+  // The first token was signed before the role existed; re-sign so the first session has its permissions
+  try {
+    authResult = await authService.issueToken(authResult.user.id)
+  } catch {
+    // Non-fatal — the next login picks up the role
+  }
 
   res.status(201).json(authResult)
 }

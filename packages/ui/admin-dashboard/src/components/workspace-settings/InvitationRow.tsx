@@ -11,11 +11,14 @@ import { format } from "date-fns"
 import { Link2, RotateCw, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { CopyButton } from "./CopyButton"
+import { useRoles } from "@/api/hooks/useRoles"
 
 export function InvitationRow({ invitation, workspaceId }: { invitation: Invitation; workspaceId: string }) {
   const revoke = useRevokeInvitation(workspaceId)
   const resend = useResendInvitation(workspaceId)
   const [resendOpen, setResendOpen] = useState(false)
+  const { data: appRoles } = useRoles()
+  const appRoleName = appRoles?.find((r) => r.id === invitation.app_role_id)?.name ?? null
   const inviteUrl = `${window.location.origin}/invite/${invitation.token}`
 
   return (
@@ -38,7 +41,7 @@ export function InvitationRow({ invitation, workspaceId }: { invitation: Invitat
                   ? "bg-indigo/10 text-indigo"
                   : "bg-muted text-muted-foreground"
             )}>
-              {invitation.role === "super-admin" ? "Super Admin" : invitation.role === "admin" ? "Admin" : "Member"}
+              {appRoleName ?? (invitation.role === "super-admin" ? "Super Admin" : invitation.role === "admin" ? "Admin" : "Member")}
             </span>
           </div>
           <div className="flex items-center gap-2 mt-0.5">
@@ -101,7 +104,7 @@ export function InvitationRow({ invitation, workspaceId }: { invitation: Invitat
                   ? "bg-indigo/10 text-indigo"
                   : "bg-muted text-muted-foreground"
             )}>
-              {invitation.role === "super-admin" ? "Super Admin" : invitation.role === "admin" ? "Admin" : "Member"}
+              {appRoleName ?? (invitation.role === "super-admin" ? "Super Admin" : invitation.role === "admin" ? "Admin" : "Member")}
             </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">

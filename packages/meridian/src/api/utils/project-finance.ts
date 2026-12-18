@@ -113,12 +113,14 @@ export function toHoursProject(p: any): HoursProject {
     monthly_hours: p.monthly_hours ?? null,
     total_hours: p.total_hours ?? null,
     hours_carry_forward: !!p.hours_carry_forward,
-    start_date: p.start_date ? toYmd(p.start_date) : null,
+    // Same fallback as profitability: no start date means the project starts when it was created
+    start_date: p.start_date ? toYmd(p.start_date) : p.created_at ? toYmd(p.created_at) : null,
   }
 }
 
 /** YYYY-MM-DD of an instant in the given time zone (matches aggregateTimeLogMinutes' buckets). */
-const ymdIn = (d: Date, tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(d)
+// No org time zone set (fresh install) means the server zone, like todayIn
+const ymdIn = (d: Date, tz: string | null) => new Intl.DateTimeFormat("en-CA", { timeZone: tz || undefined, year: "numeric", month: "2-digit", day: "2-digit" }).format(d)
 
 async function projectLogs(scope: any, projectId: string, tz: string): Promise<HoursLog[]> {
   const { time_logs } = await (scope.resolve("issueModuleService") as any)

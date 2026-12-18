@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from "react"
-import { useParams } from "react-router-dom"
+import { Link, useParams } from "react-router-dom"
 import { format } from "date-fns"
 import {
   CalendarRange, ChevronLeft, ChevronRight, Clock, FileText, History, Hourglass, IndianRupee, Pencil, Percent,
@@ -188,6 +188,7 @@ function HoursCard({ projectId, data }: { projectId: string; data: ProjectFinanc
   const h: HoursSummary = data.hours
   const { data: users } = useUserMap()
   const [editLimits, setEditLimits] = useState(false)
+  const { workspace } = useParams<{ workspace: string }>()
   return (
     <Card
       icon={Users}
@@ -199,7 +200,13 @@ function HoursCard({ projectId, data }: { projectId: string; data: ProjectFinanc
       )}
     >
       {h.allocated == null && (
-        <p className="px-6 py-2 text-xs text-muted-foreground border-b border-border bg-muted/20">No hours set for this project.</p>
+        <p className="px-6 py-2 text-xs text-muted-foreground border-b border-border bg-muted/20">
+          No hours set for this project.{" "}
+          {/* Type and hours live on the client's settings, not here */}
+          <Link to={`/${workspace}/settings?tab=projects`} className="underline underline-offset-2 hover:text-foreground">
+            Set type and hours
+          </Link>
+        </p>
       )}
       {h.members.length === 0 ? (
         <Empty>No time logged in this period.</Empty>

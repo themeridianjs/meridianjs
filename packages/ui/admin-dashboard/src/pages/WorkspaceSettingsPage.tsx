@@ -14,7 +14,7 @@ import { GeneralTab } from "@/components/workspace-settings/GeneralTab"
 import { MembersTab } from "@/components/workspace-settings/MembersTab"
 import { TeamsTab } from "@/components/workspace-settings/TeamsTab"
 import { AccessRequestsTab } from "@/components/workspace-settings/AccessRequestsTab"
-import { InviteMemberDialog } from "@/components/workspace-settings/InviteMemberDialog"
+import { InviteMemberDialog, type DialogMode } from "@/components/workspace-settings/InviteMemberDialog"
 import { ClientProfileTab, ClientContactsTab, ClientProjectsTab } from "@/components/workspace-settings/ClientTabs"
 import { usePermission } from "@/stores/auth"
 
@@ -42,7 +42,7 @@ export function WorkspaceSettingsPage() {
     setActiveTab(tab)
     setSearchParams({ tab }, { replace: true })
   }
-  const [inviteOpen, setInviteOpen] = useState(false)
+  const [inviteOpen, setInviteOpen] = useState<DialogMode | null>(null)
 
   const canSeeClient = usePermission("client:view", "client:view_all")
   const visibleTabs: WorkspaceTab[] = [
@@ -100,7 +100,7 @@ export function WorkspaceSettingsPage() {
           </div>
 
           {activeTab === "members" && (
-            <Button size="sm" onClick={() => setInviteOpen(true)} className="shrink-0 ml-2">
+            <Button size="sm" onClick={() => setInviteOpen("existing")} className="shrink-0 ml-2">
               <Plus className="h-4 w-4" />
               <span className="hidden sm:inline">Add member</span>
             </Button>
@@ -113,7 +113,7 @@ export function WorkspaceSettingsPage() {
         {activeTab === "contacts" && canSeeClient && <ClientContactsTab workspaceId={workspaceId} />}
         {activeTab === "projects" && canSeeClient && <ClientProjectsTab />}
         {activeTab === "members" && (
-          <MembersTab workspaceId={workspaceId} onInvite={() => setInviteOpen(true)} />
+          <MembersTab workspaceId={workspaceId} onInvite={() => setInviteOpen("invite")} />
         )}
         {activeTab === "teams" && <TeamsTab workspaceId={workspaceId} />}
         {activeTab === "access-requests" && isWorkspaceAdmin && (
@@ -124,8 +124,9 @@ export function WorkspaceSettingsPage() {
       <WidgetZone zone="workspace.settings.after" props={{ workspaceId }} />
 
       <InviteMemberDialog
-        open={inviteOpen}
-        onClose={() => setInviteOpen(false)}
+        open={inviteOpen !== null}
+        initialMode={inviteOpen ?? "existing"}
+        onClose={() => setInviteOpen(null)}
         workspaceId={workspaceId}
       />
     </div>

@@ -406,7 +406,9 @@ function NavUser() {
 
 export function AppSidebar({ ...props }: SidebarProps) {
   const { workspace: workspaceSlug, projectKey } = useParams<{ workspace: string; projectKey: string }>()
-  const { data: projects } = useProjects()
+  const { data: allProjects } = useProjects()
+  // Public projects the user isn't a member of are listed for access requests; they don't belong in Recent
+  const projects = allProjects?.filter((p) => p.is_member !== false)
   const projectPendingCount = (projects ?? []).reduce((s, p) => s + (p.pending_request_count ?? 0), 0)
   const { toggle: openCommandPalette } = useCommandPalette()
   const { user, workspace: wsRef } = useAuth()

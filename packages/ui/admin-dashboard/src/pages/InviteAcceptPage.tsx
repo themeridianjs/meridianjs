@@ -12,7 +12,7 @@ import { AppLogo } from "@/components/AppLogo"
 import { toast } from "sonner"
 
 interface InviteDetails {
-  invitation: { id: string; role: "admin" | "member"; email: string | null; status: string }
+  invitation: { id: string; role: "admin" | "member"; app_role_name?: string | null; email: string | null; status: string }
   workspace: { id: string; name: string; slug: string } | null
 }
 
@@ -111,8 +111,8 @@ export function InviteAcceptPage() {
                   : <UserRound className="h-3.5 w-3.5 text-muted-foreground shrink-0" />}
                 <span className="text-xs text-muted-foreground">
                   Joining as{" "}
-                  <span className="font-medium text-foreground capitalize">{data.invitation.role}</span>
-                  {data.invitation.role === "admin"
+                  <span className="font-medium text-foreground capitalize">{data.invitation.app_role_name ?? data.invitation.role}</span>
+                  {data.invitation.app_role_name ? "" : data.invitation.role === "admin"
                     ? " — full access"
                     : " — can view and edit"}
                 </span>

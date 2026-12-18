@@ -1,6 +1,6 @@
 import type { Response, NextFunction } from "express"
 import { requirePermission } from "@meridianjs/auth"
-import { ROLES } from "@meridianjs/types"
+import { ROLES, SYSTEM_ROLE_NAMES } from "@meridianjs/types"
 import { isGlobalAdmin } from "../../utils/project-access.js"
 import { newWorkspaceSlug, WorkspaceExistsError } from "../../utils/workspace-slug.js"
 
@@ -77,11 +77,16 @@ export const POST = async (req: any, res: Response, next: NextFunction) => {
       if (req.user?.id) {
         await workspaceMemberService.ensureMember(workspace.id, req.user.id, ROLES.ADMIN)
 
-        // Assign "Workspace Admin" app role to the creator
+        // Give the creator the "Workspace Admin" app role only if they have none:
+        // overwriting would downgrade a Super Admin or HR who creates a client
         try {
           const appRoleService = req.scope.resolve("appRoleModuleService") as any
           const userService = req.scope.resolve("userModuleService") as any
-          const [roles] = await appRoleService.listAndCountAppRoles({ name: "Workspace Admin", is_system: true }, { limit: 1 })
+          const creator = await userService.retrieveUser(req.user.id)
+          const [roles] = creator.app_role_id ? [[]] : await appRoleService.listAndCountAppRoles(
+            { name: creator.role === ROLES.SUPER_ADMIN ? SYSTEM_ROLE_NAMES.SUPER_ADMIN : "Workspace Admin", is_system: true },
+            { limit: 1 },
+          )
           if (roles.length > 0) {
             await userService.updateUser(req.user.id, { app_role_id: roles[0].id })
           }

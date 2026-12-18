@@ -15,7 +15,8 @@ describe("hours", () => {
       { user_id: "b", used: 6, limit: null, pct: null },
       { user_id: "a", used: 3, limit: 2, pct: 150 },
     ])
-    expect(h.history.map((x) => x.used)).toEqual([0, 4, 12])
+    // September is before the project's start, so it is not listed
+    expect(h.history.map((x) => [x.month, x.used])).toEqual([["2026-10", 4], ["2026-11", 12]])
   })
 
   it("carry-forward rolls unused hours on, overuse eats into it but not below 0", () => {

@@ -125,8 +125,9 @@ export function hoursSummary(
 
   const used = round2(usedMin / 60)
   const history = isRetainer
-    ? [3, 2, 1].map((n) => {
-        const m = addMonths(month, -n)
+    ? [3, 2, 1].map((n) => addMonths(month, -n))
+      .filter((m) => !project.start_date || m >= project.start_date.slice(0, 7))
+      .map((m) => {
         const p = periodFor(project, m)
         const u = round2(logs.filter((l) => inPeriod(l.date, p)).reduce((s, l) => s + l.minutes, 0) / 60)
         return { month: m, used: u, allocated: base == null ? null : base + carriedHours(project, logs, m) }
