@@ -1,3 +1,4 @@
+import { hasPermission } from "@meridianjs/types"
 import { createContext, useContext, useState, useEffect, useCallback, useMemo, type ReactNode } from "react"
 import { api } from "../api/client"
 
@@ -160,4 +161,10 @@ export function useAuth() {
   const ctx = useContext(AuthContext)
   if (!ctx) throw new Error("useAuth must be used within AuthProvider")
   return ctx
+}
+
+/** Same rule the server enforces (strict finance keys are not bypassed by `admin`). */
+export function usePermission(...perms: string[]): boolean {
+  const { user } = useAuth()
+  return perms.some((p) => hasPermission(user, p))
 }

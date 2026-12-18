@@ -2,7 +2,7 @@ import { Navigate, Route, Routes, useNavigate, useParams, useLocation } from "re
 import { useEffect, useRef, lazy, Suspense, type ReactNode } from "react"
 import Logo from "@/components/Logo"
 import { useQueryClient } from "@tanstack/react-query"
-import { useAuth } from "@/stores/auth"
+import { useAuth, usePermission } from "@/stores/auth"
 import { useWorkspaces } from "@/api/hooks/useWorkspaces"
 import { useSetupStatus } from "@/api/hooks/useAuth"
 import { useRealtimeEvents } from "@/hooks/useRealtimeEvents"
@@ -27,6 +27,8 @@ import { ReportingPage } from "@/pages/ReportingPage"
 import { ProjectReportsPage } from "@/pages/ProjectReportsPage"
 import { ProjectActivityPage } from "@/pages/ProjectActivityPage"
 import { OrgReportsPage } from "@/pages/OrgReportsPage"
+import { SalariesPage } from "@/pages/SalariesPage"
+import { PersonProfilePage } from "@/pages/PersonProfilePage"
 import { PublicProjectPage } from "@/pages/public/PublicProjectPage"
 import { GoogleCallbackPage } from "@/pages/GoogleCallbackPage"
 import { ForgotPasswordPage } from "@/pages/ForgotPasswordPage"
@@ -51,6 +53,7 @@ const HealthReportDetailPage = lazy(() => import("@/pages/HealthReportDetailPage
 const WorkspaceReportingPage = lazy(() => import("@/pages/WorkspaceReportingPage").then(m => ({ default: m.WorkspaceReportingPage })))
 const TimesheetPage = lazy(() => import("@/pages/TimesheetPage").then(m => ({ default: m.TimesheetPage })))
 const ApiTokensPage = lazy(() => import("@/pages/ApiTokensPage").then(m => ({ default: m.ApiTokensPage })))
+const ClientsPage = lazy(() => import("@/pages/ClientsPage").then(m => ({ default: m.ClientsPage })))
 const TeamDashboardPage = lazy(() => import("@/pages/TeamDashboardPage").then(m => ({ default: m.TeamDashboardPage })))
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -65,12 +68,16 @@ function RequireSuperAdmin({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
-function RequireAdmin({ children }: { children: ReactNode }) {
-  const { user } = useAuth()
-  const isGlobalAdmin = user?.roles?.includes("super-admin") || user?.roles?.includes("admin")
-  const hasWorkspaceAdmin = user?.permissions?.includes("workspace:admin")
-  if (isGlobalAdmin || hasWorkspaceAdmin) return <>{children}</>
-  return <Navigate to="/" replace />
+/** /settings → the first settings page the user may open. */
+function SettingsIndexRedirect() {
+  const canOrg = usePermission("org:settings")
+  const canRoles = usePermission("role:assign")
+  return <Navigate to={canOrg ? "organization" : canRoles ? "roles" : "salaries"} replace />
+}
+
+function RequirePermission({ perm, children }: { perm: string | string[]; children: ReactNode }) {
+  if (!usePermission(...[perm].flat())) return <Navigate to="/" replace />
+  return <>{children}</>
 }
 
 function RedirectIfAuth({ children }: { children: ReactNode }) {
@@ -266,9 +273,9 @@ export function App() {
         path="/reporting"
         element={
           <RequireAuth>
-            <RequireAdmin>
+            <RequirePermission perm="workspace:admin">
               <ReportingLayout />
-            </RequireAdmin>
+            </RequirePermission>
           </RequireAuth>
         }
       >
@@ -280,30 +287,33 @@ export function App() {
         path="/team"
         element={
           <RequireAuth>
-            <RequireAdmin>
+            <RequirePermission perm="workspace:admin">
               <TeamDashboardLayout />
-            </RequireAdmin>
+            </RequirePermission>
           </RequireAuth>
         }
       >
         <Route index element={<Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">Loading...</div>}><TeamDashboardPage /></Suspense>} />
       </Route>
 
-      {/* Org — admin/super-admin only */}
+      {/* Global settings (gear icon in the header) */}
       <Route
-        path="/org"
+        path="/settings"
         element={
           <RequireAuth>
-            <RequireAdmin>
+            <RequirePermission perm={["org:settings", "role:assign", "finance:view_salary"]}>
               <OrgSettingsLayout />
-            </RequireAdmin>
+            </RequirePermission>
           </RequireAuth>
         }
       >
-        <Route index element={<Navigate to="settings" replace />} />
-        <Route path="settings" element={<OrgSettingsPage />} />
+        <Route index element={<SettingsIndexRedirect />} />
+        <Route path="organization" element={<RequirePermission perm="org:settings"><OrgSettingsPage /></RequirePermission>} />
+        <Route path="roles" element={<RequirePermission perm="role:assign"><RolesPage /></RequirePermission>} />
+        <Route path="salaries" element={<RequirePermission perm="finance:view_salary"><SalariesPage /></RequirePermission>} />
         <Route path="reports" element={<RequireSuperAdmin><OrgReportsPage /></RequireSuperAdmin>} />
       </Route>
+      <Route path="/org/*" element={<Navigate to="/settings" replace />} />
 
       {/* User profile — auth required, workspace-independent */}
       <Route
@@ -317,6 +327,30 @@ export function App() {
         <Route index element={<ProfilePage />} />
         <Route path="timesheets" element={<Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">Loading…</div>}><TimesheetPage /></Suspense>} />
         <Route path="api-tokens" element={<Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">Loading…</div>}><ApiTokensPage /></Suspense>} />
+      </Route>
+
+      {/* Employee profile + today's attendance */}
+      <Route
+        path="/people/:userId"
+        element={
+          <RequireAuth>
+            <ProfileLayout />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<PersonProfilePage />} />
+      </Route>
+
+      {/* All notifications across workspaces (the header bell) */}
+      <Route
+        path="/notifications"
+        element={
+          <RequireAuth>
+            <ProfileLayout />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<NotificationsPage scope="global" />} />
       </Route>
 
       {/* Workspace setup — auth required, no workspace needed */}
@@ -385,11 +419,13 @@ export function App() {
         </Route>
         {/* Sibling of ProjectLayout — renders in AppShell without the project tab bar */}
         <Route path="projects/:projectKey/request-access" element={<RequestProjectAccessPage />} />
+        <Route path="clients" element={<RequirePermission perm={["client:view", "client:view_all"]}><ClientsPage /></RequirePermission>} />
+        <Route path="clients/:clientId" element={<Navigate to="../settings" replace />} />
         <Route path="my-tasks" element={<MyTasksPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="reporting" element={<Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">Loading…</div>}><WorkspaceReportingPage /></Suspense>} />
         <Route path="settings" element={<WorkspaceSettingsPage />} />
-        <Route path="roles" element={<RequireSuperAdmin><RolesPage /></RequireSuperAdmin>} />
+        <Route path="roles" element={<Navigate to="/settings/roles" replace />} />
       </Route>
 
       {/* Fallback */}

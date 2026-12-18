@@ -1,7 +1,7 @@
 import { Outlet, useNavigate } from "react-router-dom"
 import { BarChart2, ArrowLeft, ChevronsUpDown, LogOut } from "lucide-react"
 import { useAuth } from "@/stores/auth"
-import { ThemeToggle } from "@/components/theme/ThemeToggle"
+import { HeaderActions } from "@/components/layout/HeaderActions"
 import {
   Sidebar as SidebarRoot,
   SidebarContent,
@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Separator } from "@/components/ui/separator"
+import { useWorkspaceLabel } from "@/api/hooks/useAppConfig"
 
 function ReportingNavUser() {
   const { user, logout } = useAuth()
@@ -78,6 +79,7 @@ function ReportingNavUser() {
 }
 
 function ReportingSidebar() {
+  const label = useWorkspaceLabel()
   const { workspace } = useAuth()
   const navigate = useNavigate()
   const ws = workspace?.slug ?? ""
@@ -110,10 +112,10 @@ function ReportingSidebar() {
               <SidebarMenuItem>
                 <SidebarMenuButton
                   onClick={() => navigate(ws ? `/${ws}/projects` : "/")}
-                  tooltip="Back to workspace"
+                  tooltip={`Back to ${label.lower}`}
                 >
                   <ArrowLeft />
-                  <span>Back to workspace</span>
+                  <span>Back to {label.lower}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
@@ -141,9 +143,7 @@ export function ReportingLayout() {
               <BarChart2 className="h-4 w-4 text-indigo-600 dark:text-indigo-400" strokeWidth={1.5} />
               <span className="font-medium">Reporting</span>
             </div>
-            <div className="ml-auto">
-              <ThemeToggle />
-            </div>
+            <HeaderActions />
           </div>
         </header>
         <div className="flex flex-1 flex-col min-h-0 overflow-y-auto overflow-x-hidden">

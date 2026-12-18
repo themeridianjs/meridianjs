@@ -15,8 +15,10 @@ import { MembersTab } from "@/components/workspace-settings/MembersTab"
 import { TeamsTab } from "@/components/workspace-settings/TeamsTab"
 import { AccessRequestsTab } from "@/components/workspace-settings/AccessRequestsTab"
 import { InviteMemberDialog } from "@/components/workspace-settings/InviteMemberDialog"
+import { ClientProfileTab, ClientContactsTab, ClientProjectsTab } from "@/components/workspace-settings/ClientTabs"
+import { usePermission } from "@/stores/auth"
 
-const VALID_TABS = ["general", "members", "teams", "access-requests"] as const
+const VALID_TABS = ["general", "profile", "contacts", "projects", "members", "teams", "access-requests"] as const
 type WorkspaceTab = typeof VALID_TABS[number]
 
 export function WorkspaceSettingsPage() {
@@ -42,15 +44,23 @@ export function WorkspaceSettingsPage() {
   }
   const [inviteOpen, setInviteOpen] = useState(false)
 
-  const visibleTabs: WorkspaceTab[] = isWorkspaceAdmin
-    ? ["general", "members", "teams", "access-requests"]
-    : ["general", "members", "teams"]
+  const canSeeClient = usePermission("client:view", "client:view_all")
+  const visibleTabs: WorkspaceTab[] = [
+    "general",
+    ...(canSeeClient ? (["profile", "contacts", "projects"] as const) : []),
+    "members",
+    "teams",
+    ...(isWorkspaceAdmin ? (["access-requests"] as const) : []),
+  ]
 
   const { data: pendingRequests = [] } = useWorkspaceAccessRequests(workspaceId)
   const pendingCount = isWorkspaceAdmin ? pendingRequests.length : 0
 
   const tabLabel: Record<WorkspaceTab, React.ReactNode> = {
     general: "General",
+    profile: "Profile & commercials",
+    contacts: "Contacts",
+    projects: "Projects & hours",
     members: "Members",
     teams: "Teams",
     "access-requests": (
@@ -99,6 +109,9 @@ export function WorkspaceSettingsPage() {
 
         {/* Tab content */}
         {activeTab === "general" && <GeneralTab workspaceId={workspaceId} />}
+        {activeTab === "profile" && canSeeClient && <ClientProfileTab workspaceId={workspaceId} />}
+        {activeTab === "contacts" && canSeeClient && <ClientContactsTab workspaceId={workspaceId} />}
+        {activeTab === "projects" && canSeeClient && <ClientProjectsTab />}
         {activeTab === "members" && (
           <MembersTab workspaceId={workspaceId} onInvite={() => setInviteOpen(true)} />
         )}

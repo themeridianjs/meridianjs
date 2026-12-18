@@ -36,10 +36,12 @@ import {
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { InvitationRow } from "./InvitationRow"
+import { useWorkspaceLabel } from "@/api/hooks/useAppConfig"
 
 const WS_PAGE_SIZE = 20
 
 export function MembersTab({ workspaceId, onInvite }: { workspaceId: string; onInvite: () => void }) {
+  const label = useWorkspaceLabel()
   const { data: members, isLoading: membersLoading } = useWorkspaceMembers(workspaceId)
   const { data: invitations, isLoading: invitationsLoading } = useInvitations(workspaceId)
   const removeMember = useRemoveWorkspaceMember(workspaceId)
@@ -277,7 +279,7 @@ export function MembersTab({ workspaceId, onInvite }: { workspaceId: string; onI
           })
         }}
         title="Remove member"
-        description={`Remove ${confirmRemove?.user?.email ?? "this member"} from the workspace? They will lose access to all projects.`}
+        description={`Remove ${confirmRemove?.user?.email ?? "this member"} from the ${label.lower}? They will lose access to all projects.`}
         confirmLabel="Remove"
         variant="destructive"
         loading={removeMember.isPending}

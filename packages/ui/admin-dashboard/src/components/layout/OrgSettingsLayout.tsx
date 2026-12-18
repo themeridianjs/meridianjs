@@ -1,7 +1,8 @@
 import { Outlet, useNavigate, useLocation, NavLink } from "react-router-dom"
-import { Settings2, ArrowLeft, ChevronsUpDown, LogOut, BarChart2 } from "lucide-react"
-import { useAuth } from "@/stores/auth"
-import { ThemeToggle } from "@/components/theme/ThemeToggle"
+import { Settings2, ArrowLeft, ChevronsUpDown, LogOut, BarChart2, ShieldCheck, Wallet } from "lucide-react"
+import { useAuth, usePermission } from "@/stores/auth"
+import { useWorkspaceLabel } from "@/api/hooks/useAppConfig"
+import { HeaderActions } from "@/components/layout/HeaderActions"
 import {
   Sidebar as SidebarRoot,
   SidebarContent,
@@ -83,6 +84,16 @@ function OrgSettingsSidebar() {
   const location = useLocation()
   const ws = workspace?.slug ?? ""
   const isSuperAdmin = user?.roles?.includes("super-admin") ?? false
+  const canOrgSettings = usePermission("org:settings")
+  const canRoles = usePermission("role:assign")
+  const canSalaries = usePermission("finance:view_salary")
+  const label = useWorkspaceLabel()
+  const items = [
+    { to: "/settings/organization", label: "Organization", icon: Settings2, show: canOrgSettings },
+    { to: "/settings/roles", label: "Custom roles", icon: ShieldCheck, show: canRoles },
+    { to: "/settings/salaries", label: "Salaries & cost", icon: Wallet, show: canSalaries },
+    { to: "/settings/reports", label: "Org Reports", icon: BarChart2, show: isSuperAdmin },
+  ]
 
   return (
     <SidebarRoot collapsible="offcanvas" variant="inset">
@@ -94,7 +105,7 @@ function OrgSettingsSidebar() {
                 <Settings2 className="size-4" />
               </div>
               <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-semibold">Org Settings</span>
+                <span className="truncate font-semibold">Settings</span>
                 <span className="truncate text-xs text-sidebar-foreground/60">Global configuration</span>
               </div>
             </SidebarMenuButton>
@@ -109,30 +120,22 @@ function OrgSettingsSidebar() {
               <SidebarMenuItem>
                 <SidebarMenuButton
                   onClick={() => navigate(ws ? `/${ws}/projects` : "/")}
-                  tooltip="Back to workspace"
+                  tooltip={`Back to ${label.lower}`}
                 >
                   <ArrowLeft />
-                  <span>Back to workspace</span>
+                  <span>Back to {label.lower}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={location.pathname === "/org/settings"} tooltip="Settings">
-                  <NavLink to="/org/settings">
-                    <Settings2 />
-                    <span>Settings</span>
-                  </NavLink>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              {isSuperAdmin && (
-                <SidebarMenuItem>
-                  <SidebarMenuButton asChild isActive={location.pathname === "/org/reports"} tooltip="Org Reports">
-                    <NavLink to="/org/reports">
-                      <BarChart2 />
-                      <span>Org Reports</span>
+              {items.filter((i) => i.show).map((i) => (
+                <SidebarMenuItem key={i.to}>
+                  <SidebarMenuButton asChild isActive={location.pathname.startsWith(i.to)} tooltip={i.label}>
+                    <NavLink to={i.to}>
+                      <i.icon />
+                      <span>{i.label}</span>
                     </NavLink>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
-              )}
+              ))}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -156,11 +159,9 @@ export function OrgSettingsLayout() {
             <Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-4" />
             <div className="flex items-center gap-2 text-sm">
               <Settings2 className="h-4 w-4 text-indigo-600 dark:text-indigo-400" strokeWidth={1.5} />
-              <span className="font-medium">Org Settings</span>
+              <span className="font-medium">Settings</span>
             </div>
-            <div className="ml-auto">
-              <ThemeToggle />
-            </div>
+            <HeaderActions />
           </div>
         </header>
         <div className="flex flex-1 flex-col min-h-0 overflow-y-auto overflow-x-hidden">

@@ -91,48 +91,43 @@ export function ApiTokensPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 lg:px-6">
-      <div className="mb-6 flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-lg font-semibold">API Tokens</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Personal access tokens let LLM clients and scripts act as you — connect Claude, Cursor,
-            or any MCP client to the <code className="font-mono text-xs">/mcp</code> endpoint, or
-            call the REST API directly.
-          </p>
-        </div>
-        <Button onClick={() => setCreateOpen(true)} className="shrink-0">
-          <Plus className="h-4 w-4" />
-          New token
-        </Button>
-      </div>
-
-      {isLoading ? (
-        <div className="space-y-2">
-          <Skeleton className="h-14 w-full" />
-          <Skeleton className="h-14 w-full" />
-        </div>
-      ) : !tokens || tokens.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed py-14 text-center">
-          <KeyRound className="h-8 w-8 text-muted-foreground/50" strokeWidth={1.5} />
+    <div className="p-2 pb-24 md:pb-2">
+      <div className="bg-white dark:bg-card border border-border rounded-xl overflow-hidden">
+        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-border">
           <div>
-            <p className="text-sm font-medium">No API tokens yet</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Create one to connect Claude, Cursor, and other tools to Meridian.
+            <h1 className="text-base font-semibold">API Tokens</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Personal access tokens let LLM clients and scripts act as you — connect Claude, Cursor,
+              or any MCP client to the <code className="font-mono text-xs">/mcp</code> endpoint, or
+              call the REST API directly.
             </p>
           </div>
-          <Button variant="outline" size="sm" onClick={() => setCreateOpen(true)}>
+          <Button size="sm" onClick={() => setCreateOpen(true)} className="shrink-0">
             <Plus className="h-4 w-4" />
-            Create token
+            New token
           </Button>
         </div>
-      ) : (
-        <div className="rounded-lg border">
-          {tokens.map((token) => (
-            <TokenRow key={token.id} token={token} onRevoke={setToRevoke} />
-          ))}
-        </div>
-      )}
+
+        {isLoading ? (
+          <div className="divide-y divide-border">
+            {[1, 2].map((i) => <div key={i} className="px-6 py-3"><Skeleton className="h-4 w-48" /></div>)}
+          </div>
+        ) : !tokens || tokens.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-16 text-center">
+            <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center mb-3">
+              <KeyRound className="h-5 w-5 text-muted-foreground" />
+            </div>
+            <p className="text-sm font-medium mb-1">No API tokens yet</p>
+            <p className="text-sm text-muted-foreground">Create one to connect Claude, Cursor, and other tools to Meridian.</p>
+          </div>
+        ) : (
+          <div className="[&>div]:px-6">
+            {tokens.map((token) => (
+              <TokenRow key={token.id} token={token} onRevoke={setToRevoke} />
+            ))}
+          </div>
+        )}
+      </div>
 
       <CreateApiTokenDialog open={createOpen} onOpenChange={setCreateOpen} />
 

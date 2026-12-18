@@ -1,4 +1,5 @@
 import { dmlToEntitySchema, createRepository, createModuleOrm } from "@meridianjs/framework-utils"
+import { SYSTEM_ROLES } from "@meridianjs/types"
 import type { LoaderOptions, MeridianConfig } from "@meridianjs/types"
 import AppRoleModel from "../models/app-role.js"
 
@@ -61,7 +62,38 @@ export default async function defaultLoader({ container }: LoaderOptions): Promi
         await repo.persistAndFlush(role)
       }
     }
+
+    await seedSystemRoles(repo)
   } catch {
     // Don't block startup if seeding fails
   }
+}
+
+/**
+ * Idempotent upsert of the BRD system roles. Missing roles are created; existing
+ * system roles GAIN newly-added canonical permissions and lose only their `revoke`
+ * list, so other edits made in the Roles UI survive redeploys. Returns what changed.
+ */
+export async function seedSystemRoles(repo: any): Promise<{ created: string[]; updated: string[] }> {
+  const created: string[] = []
+  const updated: string[] = []
+  for (const seed of SYSTEM_ROLES) {
+    const existing = await repo.findOne({ name: seed.name })
+    if (!existing) {
+      await repo.persistAndFlush(repo.create({ ...seed, is_system: true }))
+      created.push(seed.name)
+      continue
+    }
+    const revoke = seed.revoke ?? []
+    const current: string[] = existing.permissions ?? []
+    const kept = current.filter((p) => !revoke.includes(p))
+    const missing = seed.permissions.filter((p) => !kept.includes(p))
+    if (missing.length || kept.length !== current.length || !existing.is_system) {
+      existing.permissions = [...kept, ...missing]
+      existing.is_system = true
+      await repo.persistAndFlush(existing)
+      updated.push(seed.name)
+    }
+  }
+  return { created, updated }
 }

@@ -124,6 +124,7 @@ export const ALL_PERMISSIONS: { group: string; permissions: { key: string; label
     group: "Sprints",
     permissions: [
       { key: "sprint:create", label: "Create sprints" },
+      { key: "sprint:update", label: "Update sprints" },
       { key: "sprint:start", label: "Start sprints" },
       { key: "sprint:complete", label: "Complete sprints" },
       { key: "sprint:delete", label: "Delete sprints" },
@@ -145,6 +146,46 @@ export const ALL_PERMISSIONS: { group: string; permissions: { key: string; label
       { key: "role:update", label: "Update roles" },
       { key: "role:delete", label: "Delete roles" },
       { key: "role:assign", label: "Assign roles to users" },
+    ],
+  },
+  // Keys below mirror PERMISSIONS in @meridianjs/types (packages/types/src/permissions.ts).
+  {
+    group: "Organization",
+    permissions: [
+      { key: "org:settings", label: "Organization settings, calendar and user management" },
+      { key: "org:view_all", label: "See all workspaces, projects and people (org-wide admin visibility)" },
+    ],
+  },
+  {
+    group: "Clients",
+    permissions: [
+      { key: "client:view", label: "View clients of own projects" },
+      { key: "client:view_all", label: "View all clients" },
+      { key: "client:manage", label: "Create and edit clients" },
+      { key: "client:view_commercials", label: "View client commercials (retainer, contract value)" },
+    ],
+  },
+  {
+    group: "Resource Planning",
+    permissions: [
+      { key: "resource:view", label: "View resource planning" },
+      { key: "resource:allocate", label: "Allocate people to projects" },
+    ],
+  },
+  {
+    group: "Finance",
+    permissions: [
+      { key: "finance:view_project_totals", label: "View finance totals of managed projects (no individual costs)" },
+      { key: "finance:view_all", label: "View agency-wide revenue, cost and margin" },
+      { key: "finance:view_salary", label: "View salaries and hourly cost" },
+      { key: "finance:manage", label: "Manage budgets, expenses and approve budget changes" },
+      { key: "finance:request_budget_change", label: "Request budget changes" },
+    ],
+  },
+  {
+    group: "Reports",
+    permissions: [
+      { key: "report:jsr", label: "Generate and send JSRs" },
     ],
   },
 ]

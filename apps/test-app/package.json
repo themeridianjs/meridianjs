@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "node --env-file=.env --import tsx/esm src/main.ts",
-    "build": "tsc --noEmit"
+    "build": "tsc --noEmit",
+    "seed:roles": "node --env-file=.env --import tsx/esm scripts/seed-roles.ts"
   },
   "dependencies": {
     "@meridianjs/activity": "*",
@@ -23,6 +24,7 @@
     "@meridianjs/meridian": "*",
     "@meridianjs/notification": "*",
     "@meridianjs/plugin-mcp": "*",
+    "@meridianjs/plugin-zoho-people": "*",
     "@meridianjs/plugin-webhook": "*",
     "@meridianjs/project": "*",
     "@meridianjs/project-member": "*",

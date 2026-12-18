@@ -1,6 +1,6 @@
 import { MeridianService } from "@meridianjs/framework-utils"
 import type { MeridianContainer, MeridianConfig } from "@meridianjs/types"
-import { ROLES } from "@meridianjs/types"
+import { ROLES, effectiveRoles } from "@meridianjs/types"
 import bcrypt from "bcrypt"
 import jwt from "jsonwebtoken"
 import { randomBytes, randomUUID } from "crypto"
@@ -425,7 +425,7 @@ export class AuthModuleService extends MeridianService({}) {
   ): { token: string; jti: string; expiresAt: Date } {
     const jti = randomUUID()
     const expiresAt = new Date(Date.now() + JWT_EXPIRES_MS)
-    const token = jwt.sign({ sub: userId, workspaceId, roles, permissions, jti }, secret, {
+    const token = jwt.sign({ sub: userId, workspaceId, roles: effectiveRoles(roles, permissions), permissions, jti }, secret, {
       expiresIn: JWT_EXPIRES_IN,
     })
     return { token, jti, expiresAt }

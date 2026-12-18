@@ -1,4 +1,6 @@
 import type { Response, NextFunction } from "express"
+import { projectCommercialsSchema, zodMessage } from "../../../utils/client-schemas.js"
+import { ensureManagerAndExecutive } from "../../../utils/project-team.js"
 import { requirePermission } from "@meridianjs/auth"
 import { hasProjectAccess } from "../../../utils/project-access.js"
 
@@ -29,7 +31,14 @@ export const PUT = async (req: any, res: Response, next: NextFunction) => {
       if (icon !== undefined) updates.icon = icon
       if (color !== undefined) updates.color = color
       if (metadata !== undefined) updates.metadata = metadata
+      const commercials = projectCommercialsSchema.safeParse(req.body)
+      if (!commercials.success) {
+        res.status(400).json({ error: { message: zodMessage(commercials.error) } })
+        return
+      }
+      Object.assign(updates, commercials.data)
       const project = await projectService.updateProject(req.params.id, updates)
+      await ensureManagerAndExecutive(req.scope, project, commercials.data)
       await activityService.recordActivity({
         entity_type: "project", entity_id: req.params.id,
         actor_id: req.user?.id ?? "system", action: "updated", workspace_id: project.workspace_id,

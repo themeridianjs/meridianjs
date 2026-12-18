@@ -6,6 +6,7 @@ import { Bell, CheckCheck, GitBranch, Layers, MessageSquare, UserPlus, Zap } fro
 import { format, formatDistanceToNow, isToday, isYesterday } from "date-fns"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
+import { useAuth } from "@/stores/auth"
 
 const ENTITY_CONFIG: Record<string, { icon: React.FC<{ className?: string }>; label: string }> = {
   issue: { icon: GitBranch, label: "Issue" },
@@ -28,11 +29,15 @@ function getMetadataString(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null
 }
 
-export function NotificationsPage() {
+/** `scope="workspace"`: the selected workspace's notifications; `"global"`: everything, labelled by workspace. */
+export function NotificationsPage({ scope = "workspace" }: { scope?: "workspace" | "global" }) {
   const { workspace } = useParams<{ workspace: string }>()
+  const { workspace: current } = useAuth()
   const navigate = useNavigate()
+  const isGlobal = scope === "global"
+  const workspaceId = isGlobal ? undefined : current?.id
 
-  const { data: notifications, isLoading } = useNotifications()
+  const { data: notifications, isLoading } = useNotifications(workspaceId)
   const markAsRead = useMarkAsRead()
   const markAllAsRead = useMarkAllAsRead()
 
@@ -69,14 +74,16 @@ export function NotificationsPage() {
 
         {/* Card header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-          <h1 className="text-base font-semibold">Notifications</h1>
+          <h1 className="text-base font-semibold">
+            {isGlobal ? "All notifications" : `Notifications · ${current?.name ?? ""}`}
+          </h1>
           {unreadCount > 0 && (
             <Button
               variant="outline"
               size="sm"
               className="h-8 text-xs gap-1.5"
               onClick={() =>
-                markAllAsRead.mutate(undefined, {
+                markAllAsRead.mutate(workspaceId, {
                   onSuccess: () => toast.success("All marked as read"),
                   onError: () => toast.error("Failed"),
                 })
@@ -164,6 +171,7 @@ export function NotificationsPage() {
                       </span>
                     </div>
                     <p className={cn("text-sm truncate", !notification.read ? "font-medium text-foreground" : "text-muted-foreground")}>
+                      {isGlobal && <WorkspaceTag notification={notification} />}
                       {notification.message}
                     </p>
                     <span className="text-xs text-muted-foreground">{formatTime(notification.created_at)}</span>
@@ -202,6 +210,7 @@ export function NotificationsPage() {
                         <span className="text-[11px] text-muted-foreground shrink-0">{formatTime(notification.created_at)}</span>
                       </div>
                       <p className={cn("text-sm", !notification.read ? "font-medium text-foreground" : "text-muted-foreground")}>
+                        {isGlobal && <WorkspaceTag notification={notification} />}
                         {notification.message}
                       </p>
                     </div>
@@ -233,4 +242,11 @@ export function NotificationsPage() {
       </div>
     </div>
   )
+}
+
+/** Which workspace a notification belongs to (shown on the global page). */
+function WorkspaceTag({ notification }: { notification: { metadata?: Record<string, unknown> | null } }) {
+  const name = notification.metadata?.workspace_name
+  if (typeof name !== "string") return null
+  return <span className="mr-2 text-[11px] font-medium text-indigo-700 dark:text-indigo-300">{name}</span>
 }

@@ -44,10 +44,11 @@ export class NotificationModuleService extends MeridianService({ Notification })
   /** List notifications for a specific user, newest first */
   async listNotificationsForUser(
     userId: string,
-    options: { limit?: number; offset?: number; unreadOnly?: boolean } = {}
+    options: { limit?: number; offset?: number; unreadOnly?: boolean; workspaceId?: string } = {}
   ): Promise<[any[], number]> {
     const filters: Record<string, unknown> = { user_id: userId }
     if (options.unreadOnly) filters.read = false
+    if (options.workspaceId) filters.workspace_id = options.workspaceId
 
     return this.listAndCountNotifications(filters, {
       limit: options.limit ?? 20,
@@ -61,10 +62,10 @@ export class NotificationModuleService extends MeridianService({ Notification })
     return this.updateNotification(notificationId, { read: true })
   }
 
-  /** Mark all notifications for a user as read */
-  async markAllAsRead(userId: string): Promise<void> {
+  /** Mark all notifications for a user as read (optionally only one workspace's) */
+  async markAllAsRead(userId: string, workspaceId?: string): Promise<void> {
     const repo = this.container.resolve("notificationRepository") as any
-    const unread = await repo.find({ user_id: userId, read: false })
+    const unread = await repo.find({ user_id: userId, read: false, ...(workspaceId ? { workspace_id: workspaceId } : {}) })
     for (const n of unread) {
       n.read = true
     }

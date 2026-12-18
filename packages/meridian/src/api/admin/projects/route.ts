@@ -1,4 +1,6 @@
 import type { Response, NextFunction } from "express"
+import { projectCommercialsSchema, zodMessage } from "../../utils/client-schemas.js"
+import { ensureManagerAndExecutive } from "../../utils/project-team.js"
 import { requirePermission } from "@meridianjs/auth"
 import { createProjectWorkflow } from "../../../workflows/create-project.js"
 import { getAccessibleWorkspaceIds } from "../../utils/workspace-access.js"
@@ -134,6 +136,12 @@ export const POST = async (req: any, res: Response, next: NextFunction) => {
         res.status(400).json({ error: { message: "name and workspace_id are required" } })
         return
       }
+      const commercialsParsed = projectCommercialsSchema.safeParse(req.body)
+      if (!commercialsParsed.success) {
+        res.status(400).json({ error: { message: zodMessage(commercialsParsed.error) } })
+        return
+      }
+      const commercials = commercialsParsed.data
       const { result: project, errors, transaction_status } = await createProjectWorkflow(req.scope).run({
         input: {
           name, identifier, description: description ?? null, workspace_id,
@@ -141,6 +149,7 @@ export const POST = async (req: any, res: Response, next: NextFunction) => {
           owner_id: req.user?.id ?? null, actor_id: req.user?.id ?? null,
           initial_statuses: initial_statuses ?? undefined,
           metadata: metadata ?? null,
+          commercials,
         },
       })
       if (transaction_status === "reverted") {
@@ -152,6 +161,7 @@ export const POST = async (req: any, res: Response, next: NextFunction) => {
       if (req.user?.id && project) {
         await projectMemberService.ensureProjectMember(project.id, req.user.id, PROJECT_ROLES.MANAGER)
       }
+      if (project) await ensureManagerAndExecutive(req.scope, project, commercials)
       res.status(201).json({ project })
     } catch (err) {
       next(err)

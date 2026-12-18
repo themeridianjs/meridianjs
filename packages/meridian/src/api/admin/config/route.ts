@@ -16,5 +16,6 @@ export const GET = async (req: any, res: Response) => {
     googleOAuthEnabled,
     appName: config?.admin?.appName,
     logoUrl: config?.admin?.logoUrl,
+    workspaceLabel: config?.admin?.workspaceLabel ?? "Workspace",
   })
 }

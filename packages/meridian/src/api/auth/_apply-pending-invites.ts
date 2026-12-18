@@ -1,4 +1,5 @@
 import { ROLES } from "@meridianjs/types"
+import { findDefaultAppRoleId } from "../utils/assign-default-role.js"
 const ROLE_RANK: Record<string, number> = {
   [ROLES.SUPER_ADMIN]: 3,
   [ROLES.ADMIN]: 2,
@@ -48,19 +49,13 @@ export async function applyPendingInvites(
         highestRole = inv.role
       }
 
-      // Apply app_role_id from invitation (or default to "User" system role)
+      // Apply app_role_id from invitation (or default to the Employee system role)
       try {
         if (inv.app_role_id) {
           await userService.updateUser(userId, { app_role_id: inv.app_role_id })
         } else {
-          const appRoleService = scope.resolve("appRoleModuleService") as any
-          const [userRoles] = await appRoleService.listAndCountAppRoles(
-            { name: "User", is_system: true },
-            { limit: 1 },
-          )
-          if (userRoles.length > 0) {
-            await userService.updateUser(userId, { app_role_id: userRoles[0].id })
-          }
+          const roleId = await findDefaultAppRoleId(scope.resolve("appRoleModuleService"))
+          if (roleId) await userService.updateUser(userId, { app_role_id: roleId })
         }
       } catch {
         // Non-fatal
