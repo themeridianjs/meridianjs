@@ -1,7 +1,7 @@
 {
   "name": "@meridianjs/app-role",
-  "version": "2.1.0",
-  "description": "Meridian app-role module \u2014 application-wide custom roles and permissions",
+  "version": "2.1.1",
+  "description": "Meridian app-role module — application-wide custom roles and permissions",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",

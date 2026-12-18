@@ -20,8 +20,8 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@meridianjs/auth": "^2.7.2",
-    "@meridianjs/types": "^2.7.2",
+    "@meridianjs/auth": "^2.7.3",
+    "@meridianjs/types": "^2.7.3",
     "zod": "^3.24.0"
   },
   "devDependencies": {
