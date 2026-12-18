@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url"
 import path from "node:path"
 import type { PluginRegistrationContext } from "@meridianjs/types"
+import { migrateLegacyRoles } from "./utils/migrate-legacy-roles.js"
 
 export { transferProjectWorkflow } from "./workflows/transfer-project.js"
 export type { TransferProjectInput } from "./workflows/transfer-project.js"
@@ -62,4 +63,5 @@ export default async function register(ctx: PluginRegistrationContext): Promise<
   } catch {
     ctx.container.register({ emailService: new ConsoleEmailService() })
   }
+  await migrateLegacyRoles(ctx.container).catch(() => {}) // non-fatal, like the role seed
 }

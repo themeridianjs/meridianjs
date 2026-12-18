@@ -1,6 +1,6 @@
 import type { Response, NextFunction } from "express"
-import { requireRoles } from "@meridianjs/auth"
-import { ROLES } from "@meridianjs/types"
+import { requirePermission } from "@meridianjs/auth"
+import { PERMISSIONS, ROLES } from "@meridianjs/types"
 
 const ROLE_RANK: Record<string, number> = {
   [ROLES.SUPER_ADMIN]: 3,
@@ -21,7 +21,7 @@ async function targetRank(req: any): Promise<number> {
 }
 
 export const PATCH = async (req: any, res: Response, next: NextFunction) => {
-  requireRoles(ROLES.SUPER_ADMIN, ROLES.ADMIN)(req, res, async () => {
+  requirePermission(PERMISSIONS.ORG_SETTINGS)(req, res, async () => {
     try {
       const actor = actorRank(req)
       const target = await targetRank(req)
@@ -56,7 +56,7 @@ export const PATCH = async (req: any, res: Response, next: NextFunction) => {
 }
 
 export const DELETE = async (req: any, res: Response, next: NextFunction) => {
-  requireRoles(ROLES.SUPER_ADMIN, ROLES.ADMIN)(req, res, async () => {
+  requirePermission(PERMISSIONS.ORG_SETTINGS)(req, res, async () => {
     try {
       if (req.params.id === req.user?.id) {
         res.status(400).json({ error: { message: "You cannot deactivate yourself" } })

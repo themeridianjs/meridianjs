@@ -1,6 +1,6 @@
 import type { Response, NextFunction } from "express"
-import { requireRoles } from "@meridianjs/auth"
-import { ROLES } from "@meridianjs/types"
+import { requirePermission } from "@meridianjs/auth"
+import { PERMISSIONS } from "@meridianjs/types"
 
 export const GET = async (req: any, res: Response, next: NextFunction) => {
   try {
@@ -14,7 +14,7 @@ export const GET = async (req: any, res: Response, next: NextFunction) => {
 }
 
 export const POST = async (req: any, res: Response, next: NextFunction) => {
-  requireRoles(ROLES.SUPER_ADMIN, ROLES.ADMIN)(req, res, async () => {
+  requirePermission(PERMISSIONS.ORG_SETTINGS)(req, res, async () => {
     try {
       const service = req.scope.resolve("orgCalendarModuleService") as any
       const { name, date, recurring } = req.body

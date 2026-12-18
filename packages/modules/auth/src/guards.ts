@@ -1,5 +1,5 @@
 import type { Response, NextFunction } from "express"
-import { PRIVILEGED_ROLES } from "@meridianjs/types"
+import { hasPermission } from "@meridianjs/types"
 
 /**
  * RBAC guard — allows the request only if `req.user.roles` contains at least
@@ -19,9 +19,9 @@ export function requireRoles(...roles: string[]) {
 }
 
 /**
- * Permission guard — allows the request if `req.user.roles` includes "super-admin"
- * or "admin" (full bypass), or if `req.user.permissions` contains at least one of
- * the listed permissions.
+ * Permission guard — allows the request if the user holds at least one of the
+ * listed permissions. "super-admin" always passes; "admin" passes everything
+ * except STRICT_PERMISSIONS (finance/salary/commercials), which need an explicit grant.
  *
  * Must be used after `authenticateJWT` so that `req.user` is populated.
  *
@@ -32,10 +32,7 @@ export function requireRoles(...roles: string[]) {
  */
 export function requirePermission(...permissions: string[]) {
   return (req: any, res: Response, next: NextFunction) => {
-    const userRoles: string[] = req.user?.roles ?? []
-    if (PRIVILEGED_ROLES.some((r) => userRoles.includes(r))) return next()
-    const userPermissions: string[] = req.user?.permissions ?? []
-    if (permissions.some((p) => userPermissions.includes(p))) return next()
+    if (permissions.some((p) => hasPermission(req.user, p))) return next()
     res.status(403).json({ error: { message: "Forbidden — insufficient permissions" } })
   }
 }
@@ -66,4 +63,9 @@ export function requireWorkspace(req: any, res: Response, next: NextFunction) {
     return res.status(403).json({ error: { message: "Forbidden — wrong workspace" } })
   }
   next()
+}
+
+/** Inline check with the same rules as `requirePermission` (e.g. to strip fields). */
+export function can(req: any, permission: string): boolean {
+  return hasPermission(req?.user, permission)
 }

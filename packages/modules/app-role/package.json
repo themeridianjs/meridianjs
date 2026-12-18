@@ -1,7 +1,7 @@
 {
   "name": "@meridianjs/app-role",
   "version": "2.1.0",
-  "description": "Meridian app-role module — application-wide custom roles and permissions",
+  "description": "Meridian app-role module \u2014 application-wide custom roles and permissions",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
@@ -22,7 +22,8 @@
     "dev": "tsup src/index.ts --format esm,cjs --dts --watch",
     "typecheck": "tsc --noEmit",
     "clean": "rm -rf dist",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "npm run build",
+    "test": "vitest run"
   },
   "dependencies": {
     "@meridianjs/framework-utils": "^2.0.0",

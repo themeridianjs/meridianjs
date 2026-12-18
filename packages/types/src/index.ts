@@ -127,6 +127,8 @@ export type Role = (typeof ROLES)[keyof typeof ROLES]
 /** Roles with org-wide privileged access (see access-control pattern). */
 export const PRIVILEGED_ROLES: readonly string[] = [ROLES.SUPER_ADMIN, ROLES.ADMIN]
 
+export * from "./permissions.js"
+
 /** Project-scoped membership roles. */
 export const PROJECT_ROLES = {
   MANAGER: "manager",
