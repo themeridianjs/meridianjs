@@ -56,7 +56,7 @@ export const PUT = async (req: any, res: Response, next: NextFunction) => {
         const { result: issue, errors, transaction_status } = await updateIssueStatusWorkflow(req.scope).run({
           input: { issueId: req.params.id, status: updates.status as string, actor_id: req.user?.id ?? null },
         })
-        if (transaction_status === "reverted") {
+        if (transaction_status !== "done") {
           const err = errors[0]
           res.status((err as any).status ?? 500).json({ error: { message: err.message } })
           return
@@ -73,7 +73,7 @@ export const PUT = async (req: any, res: Response, next: NextFunction) => {
         const { result: issue, errors, transaction_status } = await assignIssueWorkflow(req.scope).run({
           input: { issueId: req.params.id, assignee_ids: Array.isArray(updates.assignee_ids) ? updates.assignee_ids as string[] : [], actor_id: req.user?.id ?? null },
         })
-        if (transaction_status === "reverted") {
+        if (transaction_status !== "done") {
           const err = errors[0]
           res.status((err as any).status ?? 500).json({ error: { message: err.message } })
           return

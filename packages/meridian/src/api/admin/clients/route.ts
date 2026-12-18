@@ -68,7 +68,7 @@ export const POST = async (req: any, res: Response, next: NextFunction) => {
       const { result, errors, transaction_status } = await createClientWorkflow(req.scope).run({
         input: { client: clientInput as any, project, actor_id: req.user?.id ?? null },
       })
-      if (transaction_status === "reverted") {
+      if (transaction_status !== "done") {
         const err = errors[0] as any
         return res.status(err?.status ?? 500).json({ error: { message: err?.message ?? "Failed to create client", code: err?.code } })
       }

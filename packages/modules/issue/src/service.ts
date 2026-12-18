@@ -162,7 +162,18 @@ export class IssueModuleService extends MeridianService({
     return repo.find({
       recurrence_frequency: { $ne: null },
       next_occurrence_date: { $ne: null, $lte: endOfToday },
+      deleted_at: null,
     })
+  }
+
+  /**
+   * Moves a template's next_occurrence_date from `prev` to `next` only if it is still `prev`.
+   * Returns true for the one caller that won (other processes running the same job get false).
+   */
+  async claimRecurrence(id: string, prev: Date, next: Date | null): Promise<boolean> {
+    const repo = this.container.resolve<any>("issueRepository")
+    const n = await repo.nativeUpdate({ id, next_occurrence_date: prev, deleted_at: null }, { next_occurrence_date: next })
+    return n === 1
   }
 
   /** List issues for a project with optional filters. */

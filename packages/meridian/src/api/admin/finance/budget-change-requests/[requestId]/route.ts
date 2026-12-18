@@ -31,20 +31,20 @@ export const POST = async (req: any, res: Response, next: NextFunction) => {
         return
       }
       const { decision, note } = parsed.data
-      if (decision === "approved") {
-        const budget = await finance.getBudget(request.project_id)
-        if (!budget) {
-          res.status(409).json({ error: { message: "The project's budget no longer exists" } })
-          return
-        }
-        await finance.updateProjectBudget(budget.id, { amount: request.requested_amount })
+      const budget = decision === "approved" ? await finance.getBudget(request.project_id) : null
+      if (decision === "approved" && !budget) {
+        res.status(409).json({ error: { message: "The project's budget no longer exists" } })
+        return
       }
-      const updated = await finance.updateBudgetChangeRequest(request.id, {
-        status: decision,
-        decided_by: req.user.id,
-        decided_at: new Date(),
-        decision_note: note ?? null,
-      })
+      // Claim the request first (only one concurrent decision wins), then touch the budget
+      const decisionPatch = { status: decision, decided_by: req.user.id, decided_at: new Date(), decision_note: note ?? null }
+      const won = await finance.decideChangeRequest(request.id, decisionPatch)
+      if (!won) {
+        res.status(409).json({ error: { message: "This request was already decided" } })
+        return
+      }
+      if (budget) await finance.updateProjectBudget(budget.id, { amount: request.requested_amount })
+      const updated = { ...request, ...decisionPatch } // the row was written natively, not via this entity
 
       try {
         const project = await (req.scope.resolve("projectModuleService") as any).retrieveProject(request.project_id)

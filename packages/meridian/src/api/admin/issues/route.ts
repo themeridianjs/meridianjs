@@ -8,8 +8,8 @@ import { EVENTS } from "@meridianjs/types"
 export const GET = async (req: any, res: Response) => {
   const issueService = req.scope.resolve("issueModuleService") as any
   const maxLimit = req.query.project_id ? 1000 : 200
-  const limit = Math.min(Number(req.query.limit) || 50, maxLimit)
-  const offset = Number(req.query.offset) || 0
+  const limit = Math.max(1, Math.min(Number(req.query.limit) || 50, maxLimit))
+  const offset = Math.max(0, Number(req.query.offset) || 0)
   const filters: Record<string, unknown> = {}
 
   const parseMulti = (val: string) => {
@@ -164,7 +164,7 @@ export const POST = async (req: any, res: Response, next: NextFunction) => {
           actor_id: req.user?.id ?? null,
         },
       })
-      if (transaction_status === "reverted") {
+      if (transaction_status !== "done") {
         const err = errors[0]
         res.status((err as any).status ?? 500).json({ error: { message: err.message } })
         return

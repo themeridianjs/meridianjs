@@ -81,6 +81,12 @@ export class FinanceModuleService extends MeridianService({
    * Records an alert; returns false when the same alert (kind, project, user, level, period) was
    * already recorded, so callers send each alert once.
    */
+  /** Decide a pending budget change request; false if it was already decided (by a concurrent call). */
+  async decideChangeRequest(id: string, patch: { status: string; decided_by: string; decided_at: Date; decision_note: string | null }): Promise<boolean> {
+    const repo = this.container.resolve<any>("budgetChangeRequestRepository")
+    return (await repo.nativeUpdate({ id, status: "pending" }, { ...patch, updated_at: new Date() })) === 1
+  }
+
   async recordAlert(alert: { kind: string; project_id: string; user_id?: string; level: number; period_key: string }): Promise<boolean> {
     const key = { ...alert, user_id: alert.user_id ?? "" }
     const [existing] = await (this as any).listFinanceAlertLogs(key, { limit: 1 })

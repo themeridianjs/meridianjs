@@ -557,9 +557,9 @@ export default async function defaultLoader({ container }: LoaderOptions): Promi
     [${pascalName}Schema],
     config.projectConfig.databaseUrl
   )
-  const em = orm.em.fork()
   container.register({
-    ${name}Repository: createRepository(em, "${name}"),
+    // Pass the ORM (not a fork): the repository then uses each request's own EntityManager
+    ${name}Repository: createRepository(orm, "${name}"),
     ${name}Orm: orm,
   })
 }

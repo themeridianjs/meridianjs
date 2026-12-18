@@ -57,7 +57,7 @@ export const PUT = async (req: any, res: Response) => {
   for (const key of Object.keys(payload)) {
     if (key !== "collaborators") changes[key] = { from: oldValues[key], to: payload[key] }
   }
-  activityService.recordActivity({
+  await activityService.recordActivity({
     entity_type: "project", entity_id: req.params.id,
     actor_id: req.user?.id ?? "system", action: "health_update_updated",
     workspace_id: project.workspace_id, changes,
@@ -82,7 +82,7 @@ export const DELETE = async (req: any, res: Response) => {
 
   await svc.deleteProjectHealthUpdate(req.params.updateId)
 
-  activityService.recordActivity({
+  await activityService.recordActivity({
     entity_type: "project", entity_id: req.params.id,
     actor_id: req.user?.id ?? "system", action: "health_update_deleted",
     workspace_id: project.workspace_id,

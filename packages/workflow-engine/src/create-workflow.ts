@@ -69,10 +69,14 @@ export function createWorkflow<TInput, TOutput>(
           }
         }
 
+        // A compensation that threw means the undo is incomplete: say so instead of "reverted"
+        if (errors.length > 1) {
+          console.error(`[workflow] compensation failed (${errors.length - 1} error(s)):`, errors.slice(1).map((e) => e?.message))
+        }
         return {
           result: undefined as unknown as TOutput,
           errors,
-          transaction_status: "reverted",
+          transaction_status: errors.length > 1 ? "failed" : "reverted",
         }
       }
     },

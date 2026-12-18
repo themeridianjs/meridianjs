@@ -49,7 +49,7 @@ export const POST = async (req: any, res: Response, next: NextFunction) => {
           },
         }).catch(() => {})
 
-        activityService.recordActivity({
+        await activityService.recordActivity({
           entity_type: "project",
           entity_id: project.id,
           actor_id: req.user?.id ?? "system",

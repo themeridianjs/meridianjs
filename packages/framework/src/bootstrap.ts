@@ -152,6 +152,8 @@ export async function bootstrap(opts: BootstrapOptions): Promise<MeridianApp> {
       if (httpServer.listening) {
         await new Promise<void>((resolve, reject) => {
           httpServer.close((err) => (err ? reject(err) : resolve()))
+          // close() waits for open connections; SSE streams (/admin/events) never end on their own
+          httpServer.closeAllConnections()
         })
       }
       try {

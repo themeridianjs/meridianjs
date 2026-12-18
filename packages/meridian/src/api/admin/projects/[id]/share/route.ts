@@ -34,7 +34,7 @@ export const POST = async (req: any, res: Response) => {
   const shareUrl = `${origin}/share/${updated.share_token}`
 
   const activityService = req.scope.resolve("activityModuleService") as any
-  activityService.recordActivity({
+  await activityService.recordActivity({
     entity_type: "project", entity_id: req.params.id,
     actor_id: req.user?.id ?? "system", action: "share_enabled",
     workspace_id: project.workspace_id,
@@ -59,7 +59,7 @@ export const DELETE = async (req: any, res: Response) => {
   const updated = await projectService.revokeShareToken(req.params.id)
 
   const activityService = req.scope.resolve("activityModuleService") as any
-  activityService.recordActivity({
+  await activityService.recordActivity({
     entity_type: "project", entity_id: req.params.id,
     actor_id: req.user?.id ?? "system", action: "share_revoked",
     workspace_id: project.workspace_id,

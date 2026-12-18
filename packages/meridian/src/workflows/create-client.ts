@@ -78,7 +78,7 @@ const createClientProjectStep = createStep(
         commercials,
       },
     })
-    if (transaction_status === "reverted") throw errors[0]
+    if (transaction_status !== "done") throw errors[0]
     return new StepResponse(result, { projectId: result.id })
   },
   async ({ projectId }: { projectId: string }, { container }) => {

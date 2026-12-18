@@ -75,7 +75,7 @@ export const POST = async (req: any, res: Response) => {
     },
   })
 
-  if (transaction_status === "reverted") {
+  if (transaction_status !== "done") {
     res.status(500).json({ error: { message: errors[0]?.message ?? "Failed to create invitation" } })
     return
   }
