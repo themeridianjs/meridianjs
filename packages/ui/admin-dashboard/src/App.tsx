@@ -27,6 +27,8 @@ import { ReportingPage } from "@/pages/ReportingPage"
 import { ProjectReportsPage } from "@/pages/ProjectReportsPage"
 import { ProjectActivityPage } from "@/pages/ProjectActivityPage"
 import { OrgReportsPage } from "@/pages/OrgReportsPage"
+import { SalariesPage } from "@/pages/SalariesPage"
+import { PersonProfilePage } from "@/pages/PersonProfilePage"
 import { PublicProjectPage } from "@/pages/public/PublicProjectPage"
 import { GoogleCallbackPage } from "@/pages/GoogleCallbackPage"
 import { ForgotPasswordPage } from "@/pages/ForgotPasswordPage"
@@ -69,7 +71,8 @@ function RequireSuperAdmin({ children }: { children: ReactNode }) {
 /** /settings → the first settings page the user may open. */
 function SettingsIndexRedirect() {
   const canOrg = usePermission("org:settings")
-  return <Navigate to={canOrg ? "organization" : "roles"} replace />
+  const canRoles = usePermission("role:assign")
+  return <Navigate to={canOrg ? "organization" : canRoles ? "roles" : "salaries"} replace />
 }
 
 function RequirePermission({ perm, children }: { perm: string | string[]; children: ReactNode }) {
@@ -298,7 +301,7 @@ export function App() {
         path="/settings"
         element={
           <RequireAuth>
-            <RequirePermission perm={["org:settings", "role:assign"]}>
+            <RequirePermission perm={["org:settings", "role:assign", "finance:view_salary"]}>
               <OrgSettingsLayout />
             </RequirePermission>
           </RequireAuth>
@@ -307,6 +310,7 @@ export function App() {
         <Route index element={<SettingsIndexRedirect />} />
         <Route path="organization" element={<RequirePermission perm="org:settings"><OrgSettingsPage /></RequirePermission>} />
         <Route path="roles" element={<RequirePermission perm="role:assign"><RolesPage /></RequirePermission>} />
+        <Route path="salaries" element={<RequirePermission perm="finance:view_salary"><SalariesPage /></RequirePermission>} />
         <Route path="reports" element={<RequireSuperAdmin><OrgReportsPage /></RequireSuperAdmin>} />
       </Route>
       <Route path="/org/*" element={<Navigate to="/settings" replace />} />
@@ -323,6 +327,18 @@ export function App() {
         <Route index element={<ProfilePage />} />
         <Route path="timesheets" element={<Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">Loading…</div>}><TimesheetPage /></Suspense>} />
         <Route path="api-tokens" element={<Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">Loading…</div>}><ApiTokensPage /></Suspense>} />
+      </Route>
+
+      {/* Employee profile + today's attendance */}
+      <Route
+        path="/people/:userId"
+        element={
+          <RequireAuth>
+            <ProfileLayout />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<PersonProfilePage />} />
       </Route>
 
       {/* All notifications across workspaces (the header bell) */}

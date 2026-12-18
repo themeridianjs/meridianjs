@@ -10,16 +10,14 @@ import {
   LogOut,
   BarChart2,
   User as UserIcon,
-  Users,
   Lock,
   Clock,
   KeyRound,
-  Building2,
 } from "lucide-react"
 import { toast } from "sonner"
 import { useProjects } from "@/api/hooks/useProjects"
 import { useWorkspaces, useSearchWorkspaces, useRequestWorkspaceAccess, useWorkspaceAccessRequests } from "@/api/hooks/useWorkspaces"
-import { useAuth, usePermission } from "@/stores/auth"
+import { useAuth } from "@/stores/auth"
 import { useCommandPalette } from "@/stores/command-palette"
 import { useWorkspaceLabel } from "@/api/hooks/useAppConfig"
 import { useUnreadCount } from "@/api/hooks/useNotifications"
@@ -362,10 +360,17 @@ function NavUser() {
             <DropdownMenuSeparator />
             <DropdownMenuItem
               className="cursor-pointer gap-2"
-              onClick={() => navigate("/profile")}
+              onClick={() => navigate(`/people/${user?.id}`)}
             >
               <UserIcon className="size-4" />
-              Profile
+              My profile
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className="cursor-pointer gap-2"
+              onClick={() => navigate("/profile")}
+            >
+              <Settings className="size-4" />
+              Account settings
             </DropdownMenuItem>
             <DropdownMenuItem
               className="cursor-pointer gap-2"
@@ -418,10 +423,6 @@ export function AppSidebar({ ...props }: SidebarProps) {
   const { data: wsUnread = 0 } = useUnreadCount(workspaceId || undefined)
   const isSettingsActive = location.pathname.includes("/settings")
   const isWorkspaceReportingActive = location.pathname === `/${ws}/reporting`
-  const isGlobalReportingActive = location.pathname.startsWith("/reporting")
-  const isTeamDashboardActive = location.pathname.startsWith("/team")
-  const canSeeTeam = usePermission("workspace:admin")
-  const canSeeClients = usePermission("client:view", "client:view_all")
   const label = useWorkspaceLabel()
 
   return (
@@ -456,22 +457,6 @@ export function AppSidebar({ ...props }: SidebarProps) {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
-
-        {/* Agency-wide pages (Resource planning and Finance join with their phases) */}
-        {(canSeeClients || canSeeTeam) && (
-          <SidebarGroup>
-            <SidebarGroupLabel>Agency</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {renderNav([
-                  { to: `/${ws}/clients`, label: `All ${label.lowerMany}`, icon: Building2, active: location.pathname.startsWith(`/${ws}/clients`), show: canSeeClients },
-                  { to: "/team", label: "Teams", icon: Users, active: isTeamDashboardActive, show: canSeeTeam },
-                  { to: "/reporting", label: "Agency Reports", icon: BarChart2, active: isGlobalReportingActive, show: canSeeTeam },
-                ])}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        )}
 
         <SidebarSeparator />
         <SidebarGroup>

@@ -5,6 +5,7 @@ import { useAuth } from "@/stores/auth"
 import { formatElapsed, formatMinutes } from "@/lib/time-utils"
 import { Square, Timer } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { toast } from "sonner"
 
 function LiveElapsed({ startedAt }: { startedAt: string }) {
@@ -53,15 +54,21 @@ export function GlobalTimer() {
         {identifier}
       </Link>
       <LiveElapsed startedAt={timer.started_at} />
-      <Button
-        variant="ghost"
-        size="icon"
-        className="h-5 w-5 rounded-full text-emerald-700 dark:text-emerald-400 hover:bg-emerald-200 dark:hover:bg-emerald-900 hover:text-emerald-900 dark:hover:text-emerald-200"
-        onClick={handleStop}
-        disabled={stopTimer.isPending}
-      >
-        <Square className="h-2.5 w-2.5 fill-current" />
-      </Button>
+      <Tooltip>
+        <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-5 w-5 rounded-full text-emerald-700 dark:text-emerald-400 hover:bg-emerald-200 dark:hover:bg-emerald-900 hover:text-emerald-900 dark:hover:text-emerald-200"
+          onClick={handleStop}
+          aria-label="Stop timer"
+          disabled={stopTimer.isPending}
+        >
+          <Square className="h-2.5 w-2.5 fill-current" />
+        </Button>
+        </TooltipTrigger>
+        <TooltipContent>Stop timer</TooltipContent>
+      </Tooltip>
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import { Outlet, useNavigate, useLocation, NavLink } from "react-router-dom"
-import { Settings2, ArrowLeft, ChevronsUpDown, LogOut, BarChart2, ShieldCheck } from "lucide-react"
+import { Settings2, ArrowLeft, ChevronsUpDown, LogOut, BarChart2, ShieldCheck, Wallet } from "lucide-react"
 import { useAuth, usePermission } from "@/stores/auth"
 import { useWorkspaceLabel } from "@/api/hooks/useAppConfig"
 import { HeaderActions } from "@/components/layout/HeaderActions"
@@ -86,10 +86,12 @@ function OrgSettingsSidebar() {
   const isSuperAdmin = user?.roles?.includes("super-admin") ?? false
   const canOrgSettings = usePermission("org:settings")
   const canRoles = usePermission("role:assign")
+  const canSalaries = usePermission("finance:view_salary")
   const label = useWorkspaceLabel()
   const items = [
     { to: "/settings/organization", label: "Organization", icon: Settings2, show: canOrgSettings },
     { to: "/settings/roles", label: "Custom roles", icon: ShieldCheck, show: canRoles },
+    { to: "/settings/salaries", label: "Salaries & cost", icon: Wallet, show: canSalaries },
     { to: "/settings/reports", label: "Org Reports", icon: BarChart2, show: isSuperAdmin },
   ]
 

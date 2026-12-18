@@ -15,6 +15,9 @@ export interface WorkingDays {
 export interface OrgCalendar {
   working_days: WorkingDays | null
   timezone: string | null
+  hours_per_day: number
+  working_days_mode: "calendar" | "fixed"
+  fixed_working_days: number | null
 }
 
 export interface OrgHoliday {
@@ -38,20 +41,18 @@ export function useOrgCalendar() {
   return useQuery({
     queryKey: ["org", "calendar"],
     queryFn: () => api.get<OrgCalendar>("/admin/org/calendar"),
-    select: (data) => ({
-      working_days: data.working_days ?? DEFAULT_WORKING_DAYS,
-      timezone: data.timezone,
-    }),
+    select: (data) => ({ ...data, working_days: data.working_days ?? DEFAULT_WORKING_DAYS }),
   })
 }
 
 export function useUpdateOrgCalendar() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (data: { working_days?: WorkingDays; timezone?: string | null }) =>
+    mutationFn: (data: Partial<OrgCalendar>) =>
       api.put<OrgCalendar>("/admin/org/calendar", data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["org", "calendar"] })
+      qc.invalidateQueries({ queryKey: ["finance", "salaries"] }) // hourly cost depends on the calendar
     },
   })
 }

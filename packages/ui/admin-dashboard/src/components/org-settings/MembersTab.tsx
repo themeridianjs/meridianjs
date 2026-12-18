@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom"
 import { useState, useEffect } from "react"
 import { format } from "date-fns"
 import {
@@ -393,7 +394,7 @@ export function MembersTab() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium truncate">
-                        {name}
+                        <Link to={`/people/${user.id}`} className="hover:underline">{name}</Link>
                         {isSelf && <span className="text-xs text-muted-foreground ml-1.5">(you)</span>}
                         {!isActive && <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">Deactivated</span>}
                       </p>
@@ -418,7 +419,7 @@ export function MembersTab() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium truncate">
-                        {name}
+                        <Link to={`/people/${user.id}`} className="hover:underline">{name}</Link>
                         {isSelf && <span className="text-xs text-muted-foreground ml-1.5">(you)</span>}
                         {!isActive && <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">Deactivated</span>}
                       </p>

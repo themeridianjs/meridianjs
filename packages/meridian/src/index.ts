@@ -45,6 +45,8 @@ const CORE_MODULES = [
   "@meridianjs/org-calendar",
   "@meridianjs/api-token",
   "@meridianjs/client",
+  "@meridianjs/finance",
+  "@meridianjs/attendance",
 ]
 
 class ConsoleEmailService {
