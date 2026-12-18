@@ -53,6 +53,7 @@ import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
+import { useWorkspaceLabel } from "@/api/hooks/useAppConfig"
 
 const GLOBAL_ROLES = ["super-admin", "admin", "member"] as const
 
@@ -98,6 +99,7 @@ const ROLE_RANK: Record<string, number> = {
 const PAGE_SIZE = 20
 
 export function MembersTab() {
+  const label = useWorkspaceLabel()
   const { data: me } = useMe()
   const myRank = ROLE_RANK[me?.role ?? "member"] ?? 0
 
@@ -237,7 +239,7 @@ export function MembersTab() {
               </Select>
             </div>
             <p className="text-xs text-muted-foreground">
-              The user will receive an invite link to create their account. They won't be added to any workspace automatically — you can add them from workspace settings after they join.
+              The user will receive an invite link to create their account. They won't be added to any {label.lower} automatically — you can add them from {label.lower} settings after they join.
             </p>
             <div className="flex justify-end gap-2 pt-1">
               <Button type="button" variant="outline" size="sm" onClick={() => setInviteOpen(false)}>

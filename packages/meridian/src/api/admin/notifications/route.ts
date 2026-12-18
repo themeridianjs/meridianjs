@@ -9,7 +9,9 @@ export const GET = async (req: any, res: Response) => {
   const limit = Math.min(Number(req.query.limit) || 20, 100)
   const offset = Number(req.query.offset) || 0
   const unreadOnly = req.query.unread === "true"
-  const [notifications, count] = await notifService.listNotificationsForUser(userId, { limit, offset, unreadOnly })
+  // ?workspace_id= → only that workspace's notifications; omitted → all of the user's
+  const workspaceId = typeof req.query.workspace_id === "string" && req.query.workspace_id ? req.query.workspace_id : undefined
+  const [notifications, count] = await notifService.listNotificationsForUser(userId, { limit, offset, unreadOnly, workspaceId })
 
   const projectIds = [...new Set(
     notifications.flatMap((notification: any) => {
@@ -69,6 +71,7 @@ export const GET = async (req: any, res: Response) => {
     if (workspace) {
       metadata.workspace_id ??= workspace.id
       metadata.workspace_slug ??= workspace.slug
+      metadata.workspace_name ??= workspace.name
     }
 
     return { ...notification, metadata }

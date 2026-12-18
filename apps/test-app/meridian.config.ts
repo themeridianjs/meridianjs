@@ -14,6 +14,7 @@ export default defineConfig({
   admin: {
     appName: "Meridian PM Tool",
     logoUrl: "/uploads/logo.jpeg",
+    workspaceLabel: "Client",
   },
   modules: [
     // Infrastructure (optional — swap for @meridianjs/event-bus-redis in production)

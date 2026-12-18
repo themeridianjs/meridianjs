@@ -30,6 +30,7 @@ import { useAuth } from "@/stores/auth"
 import { toast } from "sonner"
 import { X, UserPlus, Users2, ChevronLeft, ChevronRight, Check } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useWorkspaceLabel } from "@/api/hooks/useAppConfig"
 
 const PAGE_SIZE = 20
 
@@ -121,6 +122,7 @@ function TeamRow({
 }
 
 export function ProjectAccessPage() {
+  const label = useWorkspaceLabel()
   const { projectKey } = useParams<{ projectKey: string }>()
   const { workspace: wsRef } = useAuth()
   const workspaceId = wsRef?.id ?? ""
@@ -468,7 +470,7 @@ export function ProjectAccessPage() {
                 </div>
                 <p className="text-sm font-medium mb-1">No access entries yet</p>
                 <p className="text-sm text-muted-foreground">
-                  Add workspace people or teams first to grant project access.
+                  Add {label.lower} people or teams first to grant project access.
                 </p>
               </div>
             )}

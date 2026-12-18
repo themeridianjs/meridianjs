@@ -71,8 +71,8 @@ export default async function defaultLoader({ container }: LoaderOptions): Promi
 
 /**
  * Idempotent upsert of the BRD system roles. Missing roles are created; existing
- * system roles only GAIN newly-added canonical permissions (never lose any), so
- * edits made in the Roles UI survive redeploys. Returns what changed.
+ * system roles GAIN newly-added canonical permissions and lose only their `revoke`
+ * list, so other edits made in the Roles UI survive redeploys. Returns what changed.
  */
 export async function seedSystemRoles(repo: any): Promise<{ created: string[]; updated: string[] }> {
   const created: string[] = []
@@ -84,10 +84,12 @@ export async function seedSystemRoles(repo: any): Promise<{ created: string[]; u
       created.push(seed.name)
       continue
     }
+    const revoke = seed.revoke ?? []
     const current: string[] = existing.permissions ?? []
-    const missing = seed.permissions.filter((p) => !current.includes(p))
-    if (missing.length || !existing.is_system) {
-      existing.permissions = [...current, ...missing]
+    const kept = current.filter((p) => !revoke.includes(p))
+    const missing = seed.permissions.filter((p) => !kept.includes(p))
+    if (missing.length || kept.length !== current.length || !existing.is_system) {
+      existing.permissions = [...kept, ...missing]
       existing.is_system = true
       await repo.persistAndFlush(existing)
       updated.push(seed.name)

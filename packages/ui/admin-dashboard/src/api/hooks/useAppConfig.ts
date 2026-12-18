@@ -6,6 +6,7 @@ export interface AppConfig {
   googleOAuthEnabled: boolean
   appName?: string
   logoUrl?: string
+  workspaceLabel?: string
 }
 
 export function useAppConfig() {
@@ -14,4 +15,11 @@ export function useAppConfig() {
     queryFn: () => api.get<AppConfig>("/admin/config"),
     staleTime: Infinity,
   })
+}
+
+/** What this install calls a workspace (config `admin.workspaceLabel`), e.g. { one: "Client", many: "Clients", lower: "client", lowerMany: "clients" }. */
+export function useWorkspaceLabel() {
+  const one = useAppConfig().data?.workspaceLabel || "Workspace"
+  const many = `${one}s`
+  return { one, many, lower: one.toLowerCase(), lowerMany: many.toLowerCase() }
 }

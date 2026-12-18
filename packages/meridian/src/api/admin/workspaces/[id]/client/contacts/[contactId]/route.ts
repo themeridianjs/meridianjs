@@ -1,15 +1,16 @@
 import type { Response, NextFunction } from "express"
 import { requirePermission } from "@meridianjs/auth"
 import { PERMISSIONS } from "@meridianjs/types"
-import { resolveVisibleClient } from "../../../../../utils/client-access.js"
-import { contactSchema, zodMessage } from "../../../../../utils/client-schemas.js"
+import { assertWorkspaceAccess } from "../../../../../../utils/workspace-access.js"
+import { contactSchema, zodMessage } from "../../../../../../utils/client-schemas.js"
 
+/** The contact, if it belongs to this workspace's client profile; sends 404 otherwise. */
 async function resolveContact(req: any, res: Response): Promise<any | null> {
-  const client = await resolveVisibleClient(req, res)
-  if (!client) return null
+  if (!(await assertWorkspaceAccess(req, res))) return null
   const clientService = req.scope.resolve("clientModuleService") as any
-  const contact = await clientService.retrieveClientContact(req.params.contactId).catch(() => null)
-  if (!contact || contact.client_id !== client.id) {
+  const profile = await clientService.getProfile(req.params.id)
+  const contact = profile ? await clientService.retrieveClientContact(req.params.contactId).catch(() => null) : null
+  if (!contact || contact.client_id !== profile.id) {
     res.status(404).json({ error: { message: "Contact not found" } })
     return null
   }
@@ -36,8 +37,7 @@ export const DELETE = async (req: any, res: Response, next: NextFunction) => {
     try {
       const contact = await resolveContact(req, res)
       if (!contact) return
-      const clientService = req.scope.resolve("clientModuleService") as any
-      await clientService.deleteClientContact(contact.id)
+      await (req.scope.resolve("clientModuleService") as any).deleteClientContact(contact.id)
       res.status(204).send()
     } catch (err) {
       next(err)

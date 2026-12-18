@@ -23,18 +23,22 @@ export const notificationKeys = {
   list: () => [...notificationKeys.all, "list"] as const,
 }
 
-export function useNotifications() {
+const scoped = (path: string, workspaceId?: string, extra = "") =>
+  `${path}?${new URLSearchParams({ ...(workspaceId ? { workspace_id: workspaceId } : {}), ...(extra ? { unread: "true" } : {}) })}`
+
+/** `workspaceId` set → only that workspace's notifications; omitted → all of the user's. */
+export function useNotifications(workspaceId?: string) {
   return useQuery({
-    queryKey: notificationKeys.list(),
-    queryFn: () => api.get<NotificationsResponse>("/admin/notifications"),
+    queryKey: [...notificationKeys.list(), workspaceId ?? "all"],
+    queryFn: () => api.get<NotificationsResponse>(scoped("/admin/notifications", workspaceId)),
     select: (data) => data.notifications,
   })
 }
 
-export function useUnreadCount() {
+export function useUnreadCount(workspaceId?: string) {
   return useQuery({
-    queryKey: [...notificationKeys.list(), "unread"],
-    queryFn: () => api.get<NotificationsResponse>("/admin/notifications?unread=true"),
+    queryKey: [...notificationKeys.list(), workspaceId ?? "all", "unread"],
+    queryFn: () => api.get<NotificationsResponse>(scoped("/admin/notifications", workspaceId, "unread")),
     select: (data) => data.count,
   })
 }
@@ -53,7 +57,7 @@ export function useMarkAsRead() {
 export function useMarkAllAsRead() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: () => api.post<{ ok: boolean }>("/admin/notifications/read-all"),
+    mutationFn: (workspaceId?: string) => api.post<{ ok: boolean }>(scoped("/admin/notifications/read-all", workspaceId)),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: notificationKeys.all })
     },

@@ -2,6 +2,7 @@ import type { Response, NextFunction } from "express"
 import { requirePermission } from "@meridianjs/auth"
 import { ROLES } from "@meridianjs/types"
 import { isGlobalAdmin } from "../../utils/project-access.js"
+import { newWorkspaceSlug, WorkspaceExistsError } from "../../utils/workspace-slug.js"
 
 export const GET = async (req: any, res: Response) => {
   const workspaceService = req.scope.resolve("workspaceModuleService") as any
@@ -56,18 +57,12 @@ export const POST = async (req: any, res: Response, next: NextFunction) => {
         return
       }
 
-      const slug = workspaceService.generateSlug(name.trim())
-
-      // Reject duplicate workspace slugs (same name resolves to same slug)
-      const existing = await workspaceService.retrieveWorkspaceBySlug(slug)
-      if (existing) {
-        res.status(409).json({
-          error: {
-            message: `A workspace named "${existing.name}" already exists.`,
-            code: "WORKSPACE_EXISTS",
-            workspace: { id: existing.id, name: existing.name, slug: existing.slug },
-          },
-        })
+      let slug: string
+      try {
+        slug = await newWorkspaceSlug(workspaceService, name)
+      } catch (err) {
+        if (!(err instanceof WorkspaceExistsError)) throw err
+        res.status(409).json({ error: { message: err.message, code: err.code, workspace: err.workspace } })
         return
       }
 

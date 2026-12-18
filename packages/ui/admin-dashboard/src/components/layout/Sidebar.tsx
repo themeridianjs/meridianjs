@@ -3,18 +3,17 @@ import {
   Layers,
   Bell,
   Settings,
-  Settings2,
   Search,
   Check,
   CheckSquare,
   ChevronsUpDown,
   LogOut,
-  Shield,
   BarChart2,
   User as UserIcon,
   Users,
   Lock,
   Clock,
+  KeyRound,
   Building2,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -22,6 +21,8 @@ import { useProjects } from "@/api/hooks/useProjects"
 import { useWorkspaces, useSearchWorkspaces, useRequestWorkspaceAccess, useWorkspaceAccessRequests } from "@/api/hooks/useWorkspaces"
 import { useAuth, usePermission } from "@/stores/auth"
 import { useCommandPalette } from "@/stores/command-palette"
+import { useWorkspaceLabel } from "@/api/hooks/useAppConfig"
+import { useUnreadCount } from "@/api/hooks/useNotifications"
 import {
   Sidebar as SidebarRoot,
   SidebarContent,
@@ -66,9 +67,40 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 
+interface NavItem {
+  to: string
+  label: string
+  icon: React.ComponentType
+  active: boolean
+  badge?: number
+  end?: boolean
+  show?: boolean
+}
+
+function renderNav(items: NavItem[]) {
+  return items
+    .filter((item) => item.show !== false)
+    .map((item) => (
+      <SidebarMenuItem key={item.to}>
+        <SidebarMenuButton asChild isActive={item.active} tooltip={item.label}>
+          <NavLink to={item.to} end={item.end}>
+            <item.icon />
+            <span className="flex-1">{item.label}</span>
+            {!!item.badge && (
+              <span className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-medium text-white">
+                {item.badge > 9 ? "9+" : item.badge}
+              </span>
+            )}
+          </NavLink>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    ))
+}
+
 // ── Workspace Switcher (header) ───────────────────────────────────────────────
 
 function WorkspaceSwitcher() {
+  const label = useWorkspaceLabel()
   const { workspace, setWorkspace } = useAuth()
   const { data: workspaces } = useWorkspaces()
   const [dropdownOpen, setDropdownOpen] = useState(false)
@@ -153,16 +185,16 @@ function WorkspaceSwitcher() {
           >
             <Command>
               <CommandInput
-                placeholder="Search workspaces..."
+                placeholder={`Search ${label.lowerMany}...`}
                 className="h-9 text-sm"
                 value={query}
                 onValueChange={setQuery}
               />
               <CommandList>
                 <CommandEmpty className="py-4 text-center text-xs text-muted-foreground">
-                  No workspaces found.
+                  No {label.lowerMany} found.
                 </CommandEmpty>
-                <CommandGroup heading="My workspaces">
+                <CommandGroup heading={`My ${label.lowerMany}`}>
                   {sortedWorkspaces.map((w) => (
                     <CommandItem
                       key={w.id}
@@ -190,7 +222,7 @@ function WorkspaceSwitcher() {
                 </CommandGroup>
 
                 {joinable.length > 0 && (
-                  <CommandGroup heading="Other workspaces">
+                  <CommandGroup heading={`Other ${label.lowerMany}`}>
                     {joinable.map((w) => {
                       const requested = requestedIds.has(w.id) || w.has_pending_request
                       return (
@@ -235,7 +267,7 @@ function WorkspaceSwitcher() {
                 <div className="flex size-6 items-center justify-center rounded-md border bg-background">
                   <span className="text-xs font-semibold">+</span>
                 </div>
-                <span>Create workspace</span>
+                <span>Create {label.lower}</span>
               </button>
             </div>
           </PopoverContent>
@@ -250,7 +282,7 @@ function WorkspaceSwitcher() {
         </DialogHeader>
         <div className="space-y-3 py-1">
           <p className="text-sm text-muted-foreground">
-            A request will be sent to the workspace admins. You'll be notified once it's approved.
+            A request will be sent to the {label.lower} admins. You'll be notified once it's approved.
           </p>
           <Input
             placeholder="Optional message to admins..."
@@ -342,6 +374,13 @@ function NavUser() {
               <Clock className="size-4" />
               Timesheets
             </DropdownMenuItem>
+            <DropdownMenuItem
+              className="cursor-pointer gap-2"
+              onClick={() => navigate("/profile/api-tokens")}
+            >
+              <KeyRound className="size-4" />
+              API tokens
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               className="text-destructive focus:text-destructive cursor-pointer"
@@ -376,16 +415,14 @@ export function AppSidebar({ ...props }: SidebarProps) {
   const isProjectsActive = location.pathname === `/${ws}/projects`
   const isMyTasksActive = location.pathname === `/${ws}/my-tasks`
   const isNotificationsActive = location.pathname.includes("/notifications")
+  const { data: wsUnread = 0 } = useUnreadCount(workspaceId || undefined)
   const isSettingsActive = location.pathname.includes("/settings")
-  const isRolesActive = location.pathname.includes("/roles")
   const isWorkspaceReportingActive = location.pathname === `/${ws}/reporting`
   const isGlobalReportingActive = location.pathname.startsWith("/reporting")
   const isTeamDashboardActive = location.pathname.startsWith("/team")
-  const isOrgSettingsActive = location.pathname.startsWith("/org/settings")
   const canSeeTeam = usePermission("workspace:admin")
   const canSeeClients = usePermission("client:view", "client:view_all")
-  const canOrgSettings = usePermission("org:settings")
-  const canAssignRoles = usePermission("role:assign")
+  const label = useWorkspaceLabel()
 
   return (
     <SidebarRoot collapsible="offcanvas" {...props}>
@@ -410,36 +447,31 @@ export function AppSidebar({ ...props }: SidebarProps) {
                 </SidebarMenuButton>
               </SidebarMenuItem>
 
-              {/* BRD main menu, in order. Items gated by `requires` (same rule as the server).
-                  Overview, Resource Planning and Finance are added with their phases. */}
-              {[
-                { to: `/${ws}/clients`, label: "Clients", icon: Building2, active: location.pathname.startsWith(`/${ws}/clients`), show: canSeeClients },
+              {/* This workspace (= client) */}
+              {renderNav([
                 { to: `/${ws}/projects`, label: "Projects", icon: Layers, active: isProjectsActive, badge: projectPendingCount, end: true },
                 { to: `/${ws}/my-tasks`, label: "Tickets & Tasks", icon: CheckSquare, active: isMyTasksActive },
-                { to: "/team", label: "Teams", icon: Users, active: isTeamDashboardActive, show: canSeeTeam },
                 { to: `/${ws}/reporting`, label: "Reports & JSR", icon: BarChart2, active: isWorkspaceReportingActive },
-                { to: "/reporting", label: "Agency Reports", icon: BarChart2, active: isGlobalReportingActive, show: canSeeTeam },
-                { to: "/org/settings", label: "Organization Settings", icon: Settings2, active: isOrgSettingsActive, show: canOrgSettings },
-              ]
-                .filter((item) => item.show !== false)
-                .map((item) => (
-                  <SidebarMenuItem key={item.to}>
-                    <SidebarMenuButton asChild isActive={item.active} tooltip={item.label}>
-                      <NavLink to={item.to} end={item.end}>
-                        <item.icon />
-                        <span className="flex-1">{item.label}</span>
-                        {!!item.badge && (
-                          <span className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-medium text-white">
-                            {item.badge > 9 ? "9+" : item.badge}
-                          </span>
-                        )}
-                      </NavLink>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
+              ])}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        {/* Agency-wide pages (Resource planning and Finance join with their phases) */}
+        {(canSeeClients || canSeeTeam) && (
+          <SidebarGroup>
+            <SidebarGroupLabel>Agency</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {renderNav([
+                  { to: `/${ws}/clients`, label: `All ${label.lowerMany}`, icon: Building2, active: location.pathname.startsWith(`/${ws}/clients`), show: canSeeClients },
+                  { to: "/team", label: "Teams", icon: Users, active: isTeamDashboardActive, show: canSeeTeam },
+                  { to: "/reporting", label: "Agency Reports", icon: BarChart2, active: isGlobalReportingActive, show: canSeeTeam },
+                ])}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
 
         <SidebarSeparator />
         <SidebarGroup>
@@ -450,7 +482,12 @@ export function AppSidebar({ ...props }: SidebarProps) {
                 <SidebarMenuButton asChild isActive={isNotificationsActive} tooltip="Notifications">
                   <NavLink to={`/${ws}/notifications`}>
                     <Bell />
-                    <span>Notifications</span>
+                    <span className="flex-1">Notifications</span>
+                    {wsUnread > 0 && (
+                      <span className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-indigo-500 px-1 text-[10px] font-medium text-white">
+                        {wsUnread > 9 ? "9+" : wsUnread}
+                      </span>
+                    )}
                   </NavLink>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -460,7 +497,7 @@ export function AppSidebar({ ...props }: SidebarProps) {
                 <SidebarMenuButton asChild isActive={isSettingsActive} tooltip="Settings">
                   <NavLink to={`/${ws}/settings`}>
                     <Settings />
-                    <span className="flex-1">Workspace settings</span>
+                    <span className="flex-1">{label.one} settings</span>
                     {pendingCount > 0 && (
                       <span className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-medium text-white">
                         {pendingCount > 9 ? "9+" : pendingCount}
@@ -504,23 +541,6 @@ export function AppSidebar({ ...props }: SidebarProps) {
           </>
         )}
 
-        {/* Settings / Roles — pushed to bottom */}
-        <SidebarGroup className="mt-auto">
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {canAssignRoles && (
-                <SidebarMenuItem>
-                  <SidebarMenuButton asChild isActive={isRolesActive} tooltip="Roles & Permissions">
-                    <NavLink to={`/${ws}/roles`}>
-                      <Shield />
-                      <span>Custom Roles</span>
-                    </NavLink>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              )}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
       </SidebarContent>
 
       {/* User footer */}

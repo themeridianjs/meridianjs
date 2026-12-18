@@ -131,7 +131,7 @@ export const POST = async (req: any, res: Response, next: NextFunction) => {
   requirePermission("project:create")(req, res, async () => {
     try {
       const projectMemberService = req.scope.resolve("projectMemberModuleService") as any
-      const { name, description, workspace_id, visibility, icon, color, identifier, initial_statuses, metadata, client_id } = req.body
+      const { name, description, workspace_id, visibility, icon, color, identifier, initial_statuses, metadata } = req.body
       if (!name || !workspace_id) {
         res.status(400).json({ error: { message: "name and workspace_id are required" } })
         return
@@ -141,14 +141,7 @@ export const POST = async (req: any, res: Response, next: NextFunction) => {
         res.status(400).json({ error: { message: zodMessage(commercialsParsed.error) } })
         return
       }
-      if (client_id) {
-        const client = await (req.scope.resolve("clientModuleService") as any).retrieveClient(client_id).catch(() => null)
-        if (!client || client.workspace_id !== workspace_id) {
-          res.status(400).json({ error: { message: "client_id does not belong to this workspace" } })
-          return
-        }
-      }
-      const commercials = { ...commercialsParsed.data, client_id: client_id ?? null }
+      const commercials = commercialsParsed.data
       const { result: project, errors, transaction_status } = await createProjectWorkflow(req.scope).run({
         input: {
           name, identifier, description: description ?? null, workspace_id,
@@ -168,7 +161,7 @@ export const POST = async (req: any, res: Response, next: NextFunction) => {
       if (req.user?.id && project) {
         await projectMemberService.ensureProjectMember(project.id, req.user.id, PROJECT_ROLES.MANAGER)
       }
-      if (project) await ensureManagerAndExecutive(projectMemberService, project.id, commercials)
+      if (project) await ensureManagerAndExecutive(req.scope, project, commercials)
       res.status(201).json({ project })
     } catch (err) {
       next(err)

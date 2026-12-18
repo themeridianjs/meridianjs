@@ -1,16 +1,14 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { api } from "../client"
-import { buildQuery } from "@/lib/buildQuery"
-import { useAuth } from "@/stores/auth"
 import { projectKeys, type Project } from "./useProjects"
 
 export type ClientStatus = "active" | "paused" | "churned"
 export type ProjectType = "retainer" | "fixed" | "tm"
 
+/** A workspace's client profile (the workspace is the client). */
 export interface Client {
   id: string
   workspace_id: string
-  name: string
   industry: string | null
   status: ClientStatus
   account_owner_id: string | null
@@ -21,8 +19,14 @@ export interface Client {
   contract_value?: number | null
   billing_terms?: string | null
   currency: string
-  project_count?: number
   created_at: string
+}
+
+/** Row of the agency-wide client directory. */
+export interface ClientListItem {
+  workspace: { id: string; name: string; slug: string; logo_url: string | null }
+  profile: Client | null
+  project_count: number
 }
 
 export interface ClientContact {
@@ -47,108 +51,88 @@ export interface ProjectCommercials {
   end_date?: string | null
 }
 
-export type ClientProject = Project & ProjectCommercials & { client_id: string | null }
+export type ClientProject = Project & ProjectCommercials
 
-export type ClientInput = Partial<Omit<Client, "id" | "workspace_id" | "project_count" | "created_at">> & { name: string }
+export type ClientInput = Partial<Omit<Client, "id" | "workspace_id" | "created_at">>
 
 export const clientKeys = {
   all: ["clients"] as const,
-  list: (wsId?: string) => [...clientKeys.all, "list", wsId] as const,
-  detail: (id: string) => [...clientKeys.all, id] as const,
-  contacts: (id: string) => [...clientKeys.all, id, "contacts"] as const,
-  projects: (id: string) => [...clientKeys.all, id, "projects"] as const,
+  list: () => [...clientKeys.all, "list"] as const,
+  profile: (wsId: string) => [...clientKeys.all, wsId, "profile"] as const,
+  contacts: (wsId: string) => [...clientKeys.all, wsId, "contacts"] as const,
 }
 
 export function useClients() {
-  const { workspace } = useAuth()
   return useQuery({
-    queryKey: clientKeys.list(workspace?.id),
-    queryFn: () => api.get<{ clients: Client[] }>(`/admin/clients${buildQuery({ workspace_id: workspace?.id })}`),
+    queryKey: clientKeys.list(),
+    queryFn: () => api.get<{ clients: ClientListItem[] }>("/admin/clients"),
     select: (d) => d.clients,
-    enabled: !!workspace?.id,
   })
 }
 
-export function useClient(id: string) {
-  return useQuery({
-    queryKey: clientKeys.detail(id),
-    queryFn: () => api.get<{ client: Client }>(`/admin/clients/${id}`),
-    select: (d) => d.client,
-    enabled: !!id,
-  })
-}
-
+/** Creates the workspace (= client), its profile and first project. */
 export function useCreateClient() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (data: { workspace_id: string; client: ClientInput; project: ProjectCommercials & { name?: string; identifier?: string } }) =>
-      api.post<{ client: Client; project: ClientProject }>("/admin/clients", data),
+    mutationFn: (data: { client: ClientInput & { name: string }; project: ProjectCommercials & { name?: string; identifier?: string } }) =>
+      api.post<{ workspace: ClientListItem["workspace"]; client: Client; project: ClientProject }>("/admin/clients", data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: clientKeys.all })
-      qc.invalidateQueries({ queryKey: projectKeys.all })
+      qc.invalidateQueries({ queryKey: ["workspaces"] })
     },
   })
 }
 
-export function useUpdateClient(id: string) {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (data: Partial<ClientInput>) => api.put<{ client: Client }>(`/admin/clients/${id}`, data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: clientKeys.all }),
-  })
-}
-
-export function useDeleteClient() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) => api.delete(`/admin/clients/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: clientKeys.all }),
-  })
-}
-
-export function useClientContacts(clientId: string) {
+export function useClientProfile(workspaceId: string) {
   return useQuery({
-    queryKey: clientKeys.contacts(clientId),
-    queryFn: () => api.get<{ contacts: ClientContact[] }>(`/admin/clients/${clientId}/contacts`),
-    select: (d) => d.contacts,
-    enabled: !!clientId,
+    queryKey: clientKeys.profile(workspaceId),
+    queryFn: () => api.get<{ client: Client | null }>(`/admin/workspaces/${workspaceId}/client`),
+    select: (d) => d.client,
+    enabled: !!workspaceId,
   })
 }
 
-export function useSaveClientContact(clientId: string) {
+export function useUpdateClientProfile(workspaceId: string) {
   const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (data: ClientInput) => api.put<{ client: Client }>(`/admin/workspaces/${workspaceId}/client`, data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: clientKeys.all }),
+  })
+}
+
+export function useClientContacts(workspaceId: string) {
+  return useQuery({
+    queryKey: clientKeys.contacts(workspaceId),
+    queryFn: () => api.get<{ contacts: ClientContact[] }>(`/admin/workspaces/${workspaceId}/client/contacts`),
+    select: (d) => d.contacts,
+    enabled: !!workspaceId,
+  })
+}
+
+export function useSaveClientContact(workspaceId: string) {
+  const qc = useQueryClient()
+  const base = `/admin/workspaces/${workspaceId}/client/contacts`
   return useMutation({
     mutationFn: ({ id, ...data }: Partial<ClientContact> & { name: string }) =>
-      id
-        ? api.put(`/admin/clients/${clientId}/contacts/${id}`, data)
-        : api.post(`/admin/clients/${clientId}/contacts`, data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: clientKeys.contacts(clientId) }),
+      id ? api.put(`${base}/${id}`, data) : api.post(base, data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: clientKeys.contacts(workspaceId) }),
   })
 }
 
-export function useDeleteClientContact(clientId: string) {
+export function useDeleteClientContact(workspaceId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (contactId: string) => api.delete(`/admin/clients/${clientId}/contacts/${contactId}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: clientKeys.contacts(clientId) }),
+    mutationFn: (contactId: string) => api.delete(`/admin/workspaces/${workspaceId}/client/contacts/${contactId}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: clientKeys.contacts(workspaceId) }),
   })
 }
 
-export function useClientProjects(clientId: string) {
-  return useQuery({
-    queryKey: clientKeys.projects(clientId),
-    queryFn: () => api.get<{ projects: ClientProject[] }>(`/admin/clients/${clientId}/projects`),
-    select: (d) => d.projects,
-    enabled: !!clientId,
-  })
-}
-
-/** Adds another project under a client (BRD: more projects can be added later). */
-export function useCreateClientProject(clientId: string) {
+/** Adds a project with its BRD fields (type, hours, PM/PE). */
+export function useCreateProjectWithCommercials() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (data: ProjectCommercials & { name: string; identifier: string; workspace_id: string }) =>
-      api.post<{ project: ClientProject }>("/admin/projects", { ...data, client_id: clientId }),
+      api.post<{ project: ClientProject }>("/admin/projects", data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: clientKeys.all })
       qc.invalidateQueries({ queryKey: projectKeys.all })
@@ -156,14 +140,11 @@ export function useCreateClientProject(clientId: string) {
   })
 }
 
-export function useUpdateProjectCommercials(clientId: string) {
+export function useUpdateProjectCommercials() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ id, ...data }: ProjectCommercials & { id: string }) =>
       api.put<{ project: ClientProject }>(`/admin/projects/${id}`, data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: clientKeys.projects(clientId) })
-      qc.invalidateQueries({ queryKey: projectKeys.all })
-    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: projectKeys.all }),
   })
 }

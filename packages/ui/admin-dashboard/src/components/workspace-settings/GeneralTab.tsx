@@ -13,8 +13,10 @@ import { toast } from "sonner"
 import { format } from "date-fns"
 import { Lock } from "lucide-react"
 import { CopyButton } from "./CopyButton"
+import { useWorkspaceLabel } from "@/api/hooks/useAppConfig"
 
 export function GeneralTab({ workspaceId }: { workspaceId: string }) {
+  const label = useWorkspaceLabel()
   const { workspace: wsRef, setWorkspace } = useAuth()
   const { data: workspaces, isLoading } = useWorkspaces()
   const workspace = workspaces?.find((w) => w.id === wsRef?.id)
@@ -37,9 +39,9 @@ export function GeneralTab({ workspaceId }: { workspaceId: string }) {
       {
         onSuccess: (data) => {
           setWorkspace({ id: data.workspace.id, name: data.workspace.name, slug: data.workspace.slug, logo_url: data.workspace.logo_url })
-          toast.success("Workspace updated")
+          toast.success(`${label.one} updated`)
         },
-        onError: () => toast.error("Failed to update workspace"),
+        onError: () => toast.error(`Failed to update ${label.lower}`),
       }
     )
   }
@@ -72,7 +74,7 @@ export function GeneralTab({ workspaceId }: { workspaceId: string }) {
     <>
       <div className="px-6 py-2 border-b border-border bg-muted/20">
         <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-          Workspace details
+          {label.one} details
         </span>
       </div>
 
@@ -87,7 +89,7 @@ export function GeneralTab({ workspaceId }: { workspaceId: string }) {
             {workspace?.logo_url ? (
               <img
                 src={workspace.logo_url}
-                alt="Workspace logo"
+                alt={`${label.one} logo`}
                 className="size-12 rounded-lg object-cover shrink-0 border border-border"
               />
             ) : (
@@ -138,7 +140,7 @@ export function GeneralTab({ workspaceId }: { workspaceId: string }) {
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="h-8 w-full max-w-64 text-sm bg-transparent"
-              placeholder="Workspace name"
+              placeholder={`${label.one} name`}
             />
             {isDirty && (
               <Button
@@ -189,7 +191,7 @@ export function GeneralTab({ workspaceId }: { workspaceId: string }) {
                   updateWorkspace.mutate(
                     { is_private: e.target.checked },
                     {
-                      onSuccess: () => toast.success(e.target.checked ? "Workspace is now public" : "Workspace is now private"),
+                      onSuccess: () => toast.success(e.target.checked ? `${label.one} is now public` : `${label.one} is now private`),
                       onError: () => toast.error("Failed to update visibility"),
                     }
                   )
@@ -201,8 +203,8 @@ export function GeneralTab({ workspaceId }: { workspaceId: string }) {
             </label>
             <span className="text-xs text-muted-foreground">
               {workspace?.is_private
-                ? "Only members can see this workspace"
-                : "Admins can see this workspace without being a member"}
+                ? `Only members can see this ${label.lower}`
+                : `Admins can see this ${label.lower} without being a member`}
             </span>
           </div>
         )}

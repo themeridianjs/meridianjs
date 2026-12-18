@@ -15,7 +15,6 @@ const Project = model.define("project", {
   owner_id: model.text().nullable(),
   share_token: model.text().nullable(),
   // ── BRD commercials (hours only; money lives in the finance module) ──
-  client_id: model.text().nullable(),
   project_type: model.enum(["retainer", "fixed", "tm"]).nullable(),
   /** Retainer projects: hours allocated per month */
   monthly_hours: model.number().nullable(),
@@ -32,7 +31,6 @@ const Project = model.define("project", {
 }, [
   { columns: ["workspace_id"] },
   { columns: ["identifier"], unique: true },
-  { columns: ["client_id"] },
   { columns: ["manager_id"] },
 ])
 

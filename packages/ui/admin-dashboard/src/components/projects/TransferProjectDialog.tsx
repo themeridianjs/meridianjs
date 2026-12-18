@@ -22,6 +22,7 @@ import { useTransferProject } from "@/api/hooks/useProjects"
 import { toast } from "sonner"
 import { AlertTriangle, ArrowRightLeft, Users2 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useWorkspaceLabel } from "@/api/hooks/useAppConfig"
 
 interface TransferProjectDialogProps {
   open: boolean
@@ -38,6 +39,7 @@ export function TransferProjectDialog({
   projectName,
   currentWorkspaceId,
 }: TransferProjectDialogProps) {
+  const label = useWorkspaceLabel()
   const [step, setStep] = useState<"workspace" | "members">("workspace")
   const [targetWorkspaceId, setTargetWorkspaceId] = useState<string>("")
   const [checkedUserIds, setCheckedUserIds] = useState<Set<string>>(new Set())
@@ -108,21 +110,21 @@ export function TransferProjectDialog({
             <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-800/40 dark:bg-amber-950/20 px-3.5 py-3">
               <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-500 shrink-0 mt-0.5" />
               <p className="text-sm text-amber-700 dark:text-amber-400">
-                This will move the project and all its issues to another workspace.
+                This will move the project and all its issues to another {label.lower}.
               </p>
             </div>
 
             {/* Workspace selector */}
             <div className="space-y-1.5">
-              <p className="text-sm font-medium">Target workspace</p>
+              <p className="text-sm font-medium">Target {label.lower}</p>
               {workspacesLoading ? (
                 <Skeleton className="h-9 w-full" />
               ) : targetWorkspaces.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No other workspaces available.</p>
+                <p className="text-sm text-muted-foreground">No other {label.lowerMany} available.</p>
               ) : (
                 <Select value={targetWorkspaceId} onValueChange={setTargetWorkspaceId}>
                   <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select a workspace…" />
+                    <SelectValue placeholder={`Select a ${label.lower}…`} />
                   </SelectTrigger>
                   <SelectContent>
                     {targetWorkspaces.map((w) => (
@@ -216,7 +218,7 @@ export function TransferProjectDialog({
               <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2.5">
                 <Users2 className="h-3.5 w-3.5 text-muted-foreground shrink-0 mt-0.5" />
                 <p className="text-xs text-muted-foreground">
-                  Project teams will be removed as they belong to the current workspace.
+                  Project teams will be removed as they belong to the current {label.lower}.
                 </p>
               </div>
             )}

@@ -1,10 +1,12 @@
 import { model } from "@meridianjs/framework-utils"
 
+// A workspace's client profile (one per workspace — the workspace IS the client).
 // Money is stored in whole currency units (INR by default).
 const Client = model.define("client", {
   id: model.id().primaryKey(),
   workspace_id: model.text(),
-  name: model.text(),
+  /** Unused: the workspace name is the client name. Kept nullable for old rows. */
+  name: model.text().nullable(),
   industry: model.text().nullable(),
   status: model.enum(["active", "paused", "churned"]).default("active"),
   account_owner_id: model.text().nullable(),

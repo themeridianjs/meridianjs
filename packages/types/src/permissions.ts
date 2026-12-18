@@ -61,6 +61,8 @@ export interface SystemRoleSeed {
   name: string
   description: string
   permissions: string[]
+  /** Always removed on seed, even if granted by hand (for roles adopted from older custom roles). */
+  revoke?: string[]
 }
 
 export const SYSTEM_ROLES: SystemRoleSeed[] = [
@@ -78,6 +80,8 @@ export const SYSTEM_ROLES: SystemRoleSeed[] = [
       P.CLIENT_VIEW, P.RESOURCE_VIEW, P.RESOURCE_ALLOCATE,
       P.FINANCE_VIEW_PROJECT_TOTALS, P.FINANCE_REQUEST_BUDGET_CHANGE, P.REPORT_JSR,
     ],
+    // The adopted legacy "Project Manager" role granted these; PMs must not manage workspaces or roles.
+    revoke: ["workspace:admin", "role:assign", "role:create", "role:update", "role:delete"],
   },
   {
     name: SYSTEM_ROLE_NAMES.SUPER_ADMIN,

@@ -26,8 +26,10 @@ import { Building2, Plus, Search, CheckCircle2, ChevronRight, Clock, X } from "l
 import { toast } from "sonner"
 import { createUserEventSource } from "@/lib/sse"
 import { cn } from "@/lib/utils"
+import { useWorkspaceLabel } from "@/api/hooks/useAppConfig"
 
 export function AwaitingAccessPage() {
+  const label = useWorkspaceLabel()
   const { token, logout, setWorkspace } = useAuth()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -140,7 +142,7 @@ export function AwaitingAccessPage() {
       { workspaceId, requestId },
       {
         onSuccess: () => {
-          toast.success(`Request to ${workspaceName ?? "workspace"} cancelled`)
+          toast.success(`Request to ${workspaceName ?? label.lower} cancelled`)
           // If selected workspace was this one, reset search state
           if (selected?.id === workspaceId) {
             setSelected(null)
@@ -162,7 +164,7 @@ export function AwaitingAccessPage() {
           <div className="text-center">
             <h1 className="text-lg font-semibold text-foreground">Welcome to {getAppName()}</h1>
             <p className="text-sm text-muted-foreground mt-0.5">
-              You haven't been assigned to a workspace yet. Create one or request access to an existing workspace.
+              You haven't been assigned to a {label.lower} yet. Create one or request access to an existing {label.lower}.
             </p>
           </div>
         </div>
@@ -209,17 +211,17 @@ export function AwaitingAccessPage() {
         <div className="bg-white dark:bg-card border border-border rounded-lg p-4 space-y-3">
           <div className="flex items-center gap-2">
             <Plus className="h-4 w-4 text-indigo-600" />
-            <span className="text-sm font-medium">Create a new workspace</span>
+            <span className="text-sm font-medium">Create a new {label.lower}</span>
           </div>
           <p className="text-xs text-muted-foreground">
-            Start fresh with your own workspace. You'll be the admin.
+            Start fresh with your own {label.lower}. You'll be the admin.
           </p>
           <Button
             size="sm"
             className="w-full"
             onClick={() => navigate("/setup")}
           >
-            Create workspace
+            Create {label.lower}
           </Button>
         </div>
 
@@ -227,17 +229,17 @@ export function AwaitingAccessPage() {
         <div className="bg-white dark:bg-card border border-border rounded-lg p-4 space-y-3">
           <div className="flex items-center gap-2">
             <Search className="h-4 w-4 text-muted-foreground" />
-            <span className="text-sm font-medium">Join an existing workspace</span>
+            <span className="text-sm font-medium">Join an existing {label.lower}</span>
           </div>
           <p className="text-xs text-muted-foreground">
-            Search for a public workspace and request access.
+            Search for a public {label.lower} and request access.
           </p>
 
           {/* Combobox */}
           <div className="relative">
             <Input
               ref={inputRef}
-              placeholder="Search workspaces..."
+              placeholder={`Search ${label.lowerMany}...`}
               value={query}
               onChange={handleInputChange}
               onFocus={() => setIsOpen(true)}
@@ -282,7 +284,7 @@ export function AwaitingAccessPage() {
             <div className="pt-1">
               <p className="text-xs text-emerald-600 flex items-center gap-1.5">
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                You're already a member of this workspace.
+                You're already a member of this {label.lower}.
               </p>
             </div>
           )}
@@ -308,7 +310,7 @@ export function AwaitingAccessPage() {
           </DialogHeader>
           <div className="space-y-3 py-1">
             <p className="text-sm text-muted-foreground">
-              A request will be sent to the workspace admins. You'll be notified once it's approved.
+              A request will be sent to the {label.lower} admins. You'll be notified once it's approved.
             </p>
             <Input
               placeholder="Optional message to admins..."

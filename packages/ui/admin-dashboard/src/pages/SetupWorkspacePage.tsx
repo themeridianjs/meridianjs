@@ -14,6 +14,7 @@ import { toast } from "sonner"
 import { createUserEventSource } from "@/lib/sse"
 import type { ApiError } from "@/api/client"
 import { cn } from "@/lib/utils"
+import { useWorkspaceLabel } from "@/api/hooks/useAppConfig"
 
 // Generate slug the same way the backend does
 function toSlug(name: string) {
@@ -27,6 +28,7 @@ interface ConflictWorkspace {
 }
 
 export function SetupWorkspacePage() {
+  const label = useWorkspaceLabel()
   const [name, setName] = useState("")
   const [isPrivate, setIsPrivate] = useState(false)
   const [conflictWorkspace, setConflictWorkspace] = useState<ConflictWorkspace | null>(null)
@@ -103,7 +105,7 @@ export function SetupWorkspacePage() {
               return
             }
           }
-          toast.error(apiErr.message ?? "Failed to create workspace")
+          toast.error(apiErr.message ?? `Failed to create ${label.lower}`)
         },
       }
     )
@@ -131,9 +133,9 @@ export function SetupWorkspacePage() {
         <div className="flex flex-col items-center gap-4 mb-8">
           <AppLogo />
           <div className="text-center">
-            <h1 className="text-lg font-semibold text-foreground">Create your {getAppName()} workspace</h1>
+            <h1 className="text-lg font-semibold text-foreground">Create your {getAppName()} {label.lower}</h1>
             <p className="text-sm text-muted-foreground mt-0.5">
-              A workspace is where your team's projects and issues live.
+              A {label.lower} is where your team's projects and issues live.
             </p>
           </div>
         </div>
@@ -142,7 +144,7 @@ export function SetupWorkspacePage() {
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="space-y-1.5">
             <Input
-              placeholder="Workspace name (e.g. Acme Corp)"
+              placeholder={`${label.one} name (e.g. Acme Corp)`}
               value={name}
               onChange={handleNameChange}
               autoFocus
@@ -163,7 +165,7 @@ export function SetupWorkspacePage() {
               <div className="flex items-start gap-2">
                 <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                 <p className="text-sm text-amber-800 dark:text-amber-300">
-                  A workspace named <strong>{displayConflict.name}</strong> already exists.
+                  A {label.lower} named <strong>{displayConflict.name}</strong> already exists.
                 </p>
               </div>
               <Button
@@ -198,7 +200,7 @@ export function SetupWorkspacePage() {
             />
             <div className="flex items-center gap-1.5">
               <Lock className="h-3.5 w-3.5 text-muted-foreground" />
-              <span className="text-sm text-foreground">Private workspace</span>
+              <span className="text-sm text-foreground">Private {label.lower}</span>
             </div>
             <span className="text-xs text-muted-foreground ml-auto">Only visible to members</span>
           </label>

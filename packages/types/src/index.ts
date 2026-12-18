@@ -110,6 +110,8 @@ export interface AdminConfig {
   appName?: string
   /** URL for a custom logo image shown on login/register pages */
   logoUrl?: string
+  /** What the UI calls a workspace, e.g. "Client" (default: "Workspace") */
+  workspaceLabel?: string
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

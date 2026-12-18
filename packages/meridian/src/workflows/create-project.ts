@@ -33,7 +33,6 @@ export interface CreateProjectInput {
 
 /** BRD project fields (hours, type, client, PM/PE). Money is in the finance module. */
 export interface ProjectCommercials {
-  client_id?: string | null
   project_type?: "retainer" | "fixed" | "tm" | null
   monthly_hours?: number | null
   total_hours?: number | null

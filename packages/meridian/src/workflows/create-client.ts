@@ -5,12 +5,13 @@ import {
   WorkflowResponse,
   transform,
 } from "@meridianjs/workflow-engine"
-import { PROJECT_ROLES } from "@meridianjs/types"
+import { PROJECT_ROLES, ROLES } from "@meridianjs/types"
 import { createProjectWorkflow, type ProjectCommercials } from "./create-project.js"
+import { newWorkspaceSlug } from "../api/utils/workspace-slug.js"
 
 export interface CreateClientInput {
+  /** The client's name becomes the workspace name. */
   client: {
-    workspace_id: string
     name: string
     industry?: string | null
     status?: "active" | "paused" | "churned"
@@ -27,11 +28,31 @@ export interface CreateClientInput {
   actor_id: string | null
 }
 
+const createClientWorkspaceStep = createStep(
+  "create-client-workspace",
+  async (input: { name: string; actor_id: string | null }, { container }) => {
+    const workspaceService = container.resolve("workspaceModuleService") as any
+    const slug = await newWorkspaceSlug(workspaceService, input.name)
+    const workspace = await workspaceService.createWorkspace({ name: input.name.trim(), slug })
+    if (input.actor_id) {
+      await (container.resolve("workspaceMemberModuleService") as any).ensureMember(workspace.id, input.actor_id, ROLES.ADMIN)
+    }
+    return new StepResponse(workspace, { workspaceId: workspace.id })
+  },
+  async ({ workspaceId }: { workspaceId: string }, { container }) => {
+    const memberService = container.resolve("workspaceMemberModuleService") as any
+    const members = await memberService.listWorkspaceMembers({ workspace_id: workspaceId })
+    for (const m of members) await memberService.deleteWorkspaceMember(m.id)
+    await (container.resolve("workspaceModuleService") as any).deleteWorkspace(workspaceId)
+  }
+)
+
 const createClientStep = createStep(
-  "create-client",
-  async (input: CreateClientInput["client"], { container }) => {
+  "create-client-profile",
+  async (input: { workspace_id: string; client: CreateClientInput["client"] }, { container }) => {
     const svc = container.resolve("clientModuleService") as any
-    const client = await svc.createClient(input)
+    const { name: _name, ...profile } = input.client
+    const client = await svc.createClient({ ...profile, workspace_id: input.workspace_id })
     return new StepResponse(client, { clientId: client.id })
   },
   async ({ clientId }: { clientId: string }, { container }) => {
@@ -43,18 +64,18 @@ const createClientStep = createStep(
 const createClientProjectStep = createStep(
   "create-client-project",
   async (
-    input: { client: { id: string; name: string; workspace_id: string }; project: CreateClientInput["project"]; actor_id: string | null },
+    input: { workspace: { id: string; name: string }; project: CreateClientInput["project"]; actor_id: string | null },
     { container }
   ) => {
     const { name, identifier, ...commercials } = input.project
     const { result, errors, transaction_status } = await createProjectWorkflow(container).run({
       input: {
-        name: name || input.client.name,
+        name: name || input.workspace.name,
         identifier,
-        workspace_id: input.client.workspace_id,
+        workspace_id: input.workspace.id,
         owner_id: input.actor_id,
         actor_id: input.actor_id,
-        commercials: { ...commercials, client_id: input.client.id },
+        commercials,
       },
     })
     if (transaction_status === "reverted") throw errors[0]
@@ -71,10 +92,11 @@ const createClientProjectStep = createStep(
 const addProjectTeamStep = createStep(
   "add-client-project-team",
   async (
-    input: { project_id: string; actor_id: string | null; manager_id?: string | null; executive_id?: string | null },
+    input: { workspace_id: string; project_id: string; actor_id: string | null; manager_id?: string | null; executive_id?: string | null },
     { container }
   ) => {
     const svc = container.resolve("projectMemberModuleService") as any
+    const workspaceMembers = container.resolve("workspaceMemberModuleService") as any
     const added: string[] = []
     const members: [string | null | undefined, "manager" | "member"][] = [
       [input.actor_id, PROJECT_ROLES.MANAGER],
@@ -83,6 +105,8 @@ const addProjectTeamStep = createStep(
     ]
     for (const [userId, role] of members) {
       if (!userId || added.includes(userId)) continue
+      // Workspace members are removed by the workspace step's compensation.
+      await workspaceMembers.ensureMember(input.workspace_id, userId, ROLES.MEMBER)
       await svc.ensureProjectMember(input.project_id, userId, role)
       added.push(userId)
     }
@@ -94,22 +118,26 @@ const addProjectTeamStep = createStep(
   }
 )
 
-/** Client + its first project + PM/PE membership, all-or-nothing. */
+/** Workspace (= the client) + client profile + first project + PM/PE membership, all-or-nothing. */
 export const createClientWorkflow = createWorkflow(
   "create-client",
   async (input: CreateClientInput) => {
-    const client = await createClientStep(input.client)
+    const workspace = await createClientWorkspaceStep({ name: input.client.name, actor_id: input.actor_id })
+    const client = await createClientStep(
+      transform(workspace, (w) => ({ workspace_id: w.id, client: input.client }))
+    )
     const project = await createClientProjectStep(
-      transform(client, (c) => ({ client: c, project: input.project, actor_id: input.actor_id }))
+      transform(workspace, (w) => ({ workspace: w, project: input.project, actor_id: input.actor_id }))
     )
     await addProjectTeamStep(
       transform(project, (p) => ({
+        workspace_id: p.workspace_id,
         project_id: p.id,
         actor_id: input.actor_id,
         manager_id: input.project.manager_id,
         executive_id: input.project.executive_id,
       }))
     )
-    return new WorkflowResponse({ client, project })
+    return new WorkflowResponse({ workspace, client, project })
   }
 )

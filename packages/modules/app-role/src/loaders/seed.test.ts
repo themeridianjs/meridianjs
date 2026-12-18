@@ -32,4 +32,15 @@ describe("seedSystemRoles", () => {
     expect(pm.permissions).toContain("finance:view_project_totals")
     expect(pm.permissions).not.toContain("finance:view_salary")
   })
+
+  it("removes revoked permissions from an adopted role", async () => {
+    const repo = fakeRepo()
+    repo.rows.push({ name: SYSTEM_ROLE_NAMES.PROJECT_MANAGER, is_system: true, permissions: ["workspace:admin", "role:assign", "custom:thing"] })
+    await seedSystemRoles(repo)
+    const pm = repo.rows.find((r) => r.name === SYSTEM_ROLE_NAMES.PROJECT_MANAGER)
+    expect(pm.permissions).not.toContain("workspace:admin")
+    expect(pm.permissions).not.toContain("role:assign")
+    expect(pm.permissions).toContain("custom:thing")
+    expect((await seedSystemRoles(repo)).updated).toEqual([])
+  })
 })

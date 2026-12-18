@@ -16,8 +16,10 @@ import { AppLogo } from "@/components/AppLogo"
 import { ApiError } from "@/api/client"
 import { createUserEventSource } from "@/lib/sse"
 import { toast } from "sonner"
+import { useWorkspaceLabel } from "@/api/hooks/useAppConfig"
 
 export function RequestWorkspaceAccessPage() {
+  const label = useWorkspaceLabel()
   const { slug } = useParams<{ slug: string }>()
   const navigate = useNavigate()
   const { token, setWorkspace } = useAuth()
@@ -149,13 +151,13 @@ export function RequestWorkspaceAccessPage() {
               <Lock className="h-5 w-5 text-muted-foreground" />
             </div>
             <div>
-              <h1 className="text-sm font-semibold">Workspace not found</h1>
+              <h1 className="text-sm font-semibold">{label.one} not found</h1>
               <p className="text-sm text-muted-foreground mt-1">
                 "{slug}" doesn't exist or is private. Check the URL or ask for an invite link.
               </p>
             </div>
             <Button asChild variant="outline" size="sm" className="w-full">
-              <Link to="/">Go to my workspaces</Link>
+              <Link to="/">Go to my {label.lowerMany}</Link>
             </Button>
           </div>
         )}
@@ -216,7 +218,7 @@ export function RequestWorkspaceAccessPage() {
             {!workspace.is_member && !isPending && (
               <div className="bg-white dark:bg-card border border-border rounded-lg p-4 space-y-3">
                 <p className="text-sm text-muted-foreground">
-                  Send a request to the workspace admins.
+                  Send a request to the {label.lower} admins.
                 </p>
                 <Textarea
                   placeholder="Optional message to admins..."
@@ -237,7 +239,7 @@ export function RequestWorkspaceAccessPage() {
             <Button asChild variant="ghost" size="sm" className="w-full text-muted-foreground">
               <Link to="/">
                 <ArrowLeft className="h-3.5 w-3.5 mr-1.5" />
-                My workspaces
+                My {label.lowerMany}
               </Link>
             </Button>
           </>

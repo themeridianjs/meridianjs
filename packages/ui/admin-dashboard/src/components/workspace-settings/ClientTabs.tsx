@@ -1,12 +1,14 @@
 import { Fragment, useState } from "react"
-import { Link, useNavigate, useParams } from "react-router-dom"
+import { Link } from "react-router-dom"
 import { toast } from "sonner"
-import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react"
+import { format } from "date-fns"
+import { Pencil, Plus, Trash2 } from "lucide-react"
 import {
-  useClient, useUpdateClient, useDeleteClient, useClientContacts, useSaveClientContact, useDeleteClientContact,
-  useClientProjects, useCreateClientProject, useUpdateProjectCommercials,
+  useClientProfile, useUpdateClientProfile, useClientContacts, useSaveClientContact, useDeleteClientContact,
+  useCreateProjectWithCommercials, useUpdateProjectCommercials,
   type Client, type ClientContact, type ClientInput, type ClientProject, type ProjectCommercials,
 } from "@/api/hooks/useClients"
+import { useProjects } from "@/api/hooks/useProjects"
 import { useUserMap } from "@/api/hooks/useUsers"
 import { useAuth, usePermission } from "@/stores/auth"
 import { ApiError } from "@/api/client"
@@ -14,7 +16,6 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Field, MemberSelect, ProjectCommercialsFields, PROJECT_TYPE_LABELS, hoursLabel } from "@/components/clients/fields"
@@ -23,84 +24,37 @@ const errMsg = (e: unknown, fallback: string) => (e instanceof ApiError ? e.mess
 const inr = (n: number | null | undefined) => (n == null ? "—" : `₹${n.toLocaleString("en-IN")}`)
 const toInt = (v: string) => (v === "" ? null : Math.max(0, Math.round(Number(v))))
 
-export function ClientDetailPage() {
-  const { workspace, clientId = "" } = useParams<{ workspace: string; clientId: string }>()
-  const navigate = useNavigate()
-  const { data: client, isLoading } = useClient(clientId)
-  const canManage = usePermission("client:manage")
-  const del = useDeleteClient()
-
-  if (isLoading) return <div className="p-6"><Skeleton className="h-6 w-64" /></div>
-  if (!client) return <div className="p-6 text-sm text-muted-foreground">Client not found.</div>
-
-  return (
-    <div className="p-2 pb-24 md:pb-2">
-      <div className="bg-white dark:bg-card border border-border rounded-xl overflow-hidden">
-        <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-border">
-          <div className="flex items-center gap-3 min-w-0">
-            <Link to={`/${workspace}/clients`} className="text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" /></Link>
-            <h1 className="text-base font-semibold truncate">{client.name}</h1>
-            <span className="text-xs text-muted-foreground capitalize">{client.status}</span>
-          </div>
-          {canManage && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-destructive"
-              onClick={() => {
-                if (!confirm(`Delete ${client.name}? Only clients without projects can be deleted.`)) return
-                del.mutate(client.id, {
-                  onSuccess: () => { toast.success("Client deleted"); navigate(`/${workspace}/clients`) },
-                  onError: (e) => toast.error(errMsg(e, "Failed to delete client")),
-                })
-              }}
-            >
-              <Trash2 className="h-4 w-4" />
-              Delete
-            </Button>
-          )}
-        </div>
-        <Tabs defaultValue="overview" className="px-6 py-4">
-          <TabsList>
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="contacts">Contacts</TabsTrigger>
-            <TabsTrigger value="projects">Projects</TabsTrigger>
-          </TabsList>
-          <TabsContent value="overview" className="pt-4"><OverviewTab client={client} canManage={canManage} /></TabsContent>
-          <TabsContent value="contacts" className="pt-4"><ContactsTab clientId={client.id} canManage={canManage} /></TabsContent>
-          <TabsContent value="projects" className="pt-4"><ProjectsTab clientId={client.id} /></TabsContent>
-        </Tabs>
-      </div>
-    </div>
-  )
-}
-
 // ── Overview ────────────────────────────────────────────────────────────────
 
-function OverviewTab({ client, canManage }: { client: Client; canManage: boolean }) {
+/** Profile & commercials of the current workspace (= client). Commercial rows only reach `client:view_commercials` holders. */
+export function ClientProfileTab({ workspaceId }: { workspaceId: string }) {
+  const { data: saved, isLoading } = useClientProfile(workspaceId)
   const { data: userMap } = useUserMap()
-  const update = useUpdateClient(client.id)
+  const update = useUpdateClientProfile(workspaceId)
+  const canManage = usePermission("client:manage")
+  const canSeeCommercials = usePermission("client:view_commercials")
   const [draft, setDraft] = useState<ClientInput | null>(null)
-  const showCommercials = "retainer_amount_monthly" in client // server only sends these to Management
+  if (isLoading) return <div className="p-6"><Skeleton className="h-6 w-64" /></div>
+  const client: ClientInput = saved ?? { status: "active", engagement: "retainer" }
+  const showCommercials = canSeeCommercials
 
   if (draft) {
     const set = (p: Partial<ClientInput>) => setDraft((d) => ({ ...d!, ...p }))
     return (
       <form
-        className="max-w-xl space-y-4"
+        className="max-w-xl space-y-4 p-6"
         onSubmit={(e) => {
           e.preventDefault()
           update.mutate(draft, {
-            onSuccess: () => { toast.success("Client updated"); setDraft(null) },
-            onError: (err) => toast.error(errMsg(err, "Failed to update client")),
+            onSuccess: () => { toast.success("Profile saved"); setDraft(null) },
+            onError: (err) => toast.error(errMsg(err, "Failed to save profile")),
           })
         }}
       >
-        <Field label="Name"><Input value={draft.name} onChange={(e) => set({ name: e.target.value })} /></Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Industry"><Input value={draft.industry ?? ""} onChange={(e) => set({ industry: e.target.value || null })} /></Field>
           <Field label="Status">
-            <Select value={draft.status} onValueChange={(v) => set({ status: v as Client["status"] })}>
+            <Select value={draft.status ?? "active"} onValueChange={(v) => set({ status: v as Client["status"] })}>
               <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {["active", "paused", "churned"].map((s) => <SelectItem key={s} value={s} className="text-sm capitalize">{s}</SelectItem>)}
@@ -118,7 +72,7 @@ function OverviewTab({ client, canManage }: { client: Client; canManage: boolean
           </div>
         )}
         <div className="flex gap-2">
-          <Button type="submit" size="sm" disabled={update.isPending || !draft.name.trim()}>Save</Button>
+          <Button type="submit" size="sm" disabled={update.isPending}>Save</Button>
           <Button type="button" size="sm" variant="ghost" onClick={() => setDraft(null)}>Cancel</Button>
         </div>
       </form>
@@ -129,13 +83,13 @@ function OverviewTab({ client, canManage }: { client: Client; canManage: boolean
     ["Industry", client.industry ?? "—"],
     ["Engagement", client.engagement === "project" ? "Project-based" : "Retainer"],
     ["Account owner", client.account_owner_id ? userMap?.get(client.account_owner_id)?.name ?? "—" : "—"],
-    ["Start date", client.start_date?.slice(0, 10) ?? "—"],
+    ["Start date", client.start_date ? format(new Date(client.start_date), "MMM d, yyyy") : "—"],
   ]
   if (showCommercials) {
     rows.push(["Retainer / month", inr(client.retainer_amount_monthly)], ["Contract value", inr(client.contract_value)], ["Billing terms", client.billing_terms ?? "—"])
   }
   return (
-    <div className="max-w-xl space-y-4">
+    <div className="max-w-xl space-y-4 p-6">
       <dl className="grid grid-cols-[160px_1fr] gap-y-2 text-sm">
         {rows.map(([k, v]) => (<Fragment key={k}><dt className="text-muted-foreground">{k}</dt><dd>{v}</dd></Fragment>))}
       </dl>
@@ -151,14 +105,15 @@ function OverviewTab({ client, canManage }: { client: Client; canManage: boolean
 
 // ── Contacts ────────────────────────────────────────────────────────────────
 
-function ContactsTab({ clientId, canManage }: { clientId: string; canManage: boolean }) {
-  const { data: contacts = [] } = useClientContacts(clientId)
-  const save = useSaveClientContact(clientId)
-  const remove = useDeleteClientContact(clientId)
+export function ClientContactsTab({ workspaceId }: { workspaceId: string }) {
+  const canManage = usePermission("client:manage")
+  const { data: contacts = [] } = useClientContacts(workspaceId)
+  const save = useSaveClientContact(workspaceId)
+  const remove = useDeleteClientContact(workspaceId)
   const [editing, setEditing] = useState<Partial<ClientContact> | null>(null)
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 p-6">
       <div className="divide-y divide-border border border-border rounded-lg">
         {contacts.length === 0 && <p className="px-4 py-6 text-sm text-muted-foreground text-center">No contacts yet.</p>}
         {contacts.map((c) => (
@@ -220,14 +175,16 @@ function ContactsTab({ clientId, canManage }: { clientId: string; canManage: boo
 
 // ── Projects ────────────────────────────────────────────────────────────────
 
-function ProjectsTab({ clientId }: { clientId: string }) {
+/** The workspace's projects with their BRD fields (type, hours, PM/PE). */
+export function ClientProjectsTab() {
   const { workspace } = useAuth()
-  const { data: projects = [] } = useClientProjects(clientId)
+  const { data: projectsData } = useProjects()
+  const projects = (projectsData ?? []) as ClientProject[]
   const { data: userMap } = useUserMap()
   const canCreate = usePermission("project:create")
   const canUpdate = usePermission("project:update")
-  const create = useCreateClientProject(clientId)
-  const update = useUpdateProjectCommercials(clientId)
+  const create = useCreateProjectWithCommercials()
+  const update = useUpdateProjectCommercials()
   // `id` set → editing an existing project; otherwise adding a new one
   const [form, setForm] = useState<(ProjectCommercials & { id?: string; name?: string; identifier?: string }) | null>(null)
   const name = (id?: string | null) => (id ? userMap?.get(id)?.name ?? "—" : "—")
@@ -242,7 +199,7 @@ function ProjectsTab({ clientId }: { clientId: string }) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 p-6">
       <div className="border border-border rounded-lg overflow-hidden">
         <div className="hidden md:grid grid-cols-[2fr_1fr_1fr_1fr_1fr_40px] px-4 py-2 border-b border-border text-xs font-medium text-[#6b7280]">
           <span>Project</span><span>Type</span><span>Hours</span><span>Manager</span><span>Executive</span><span />

@@ -28,6 +28,7 @@ import { toast } from "sonner"
 import { Check, Link2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { CopyButton } from "./CopyButton"
+import { useWorkspaceLabel } from "@/api/hooks/useAppConfig"
 
 type DialogMode = "existing" | "invite"
 
@@ -73,6 +74,7 @@ function AppRoleSelect({
 }
 
 export function InviteMemberDialog({ open, onClose, workspaceId }: InviteMemberDialogProps) {
+  const label = useWorkspaceLabel()
   const [mode, setMode] = useState<DialogMode>("existing")
   // Existing-user mode state
   const [search, setSearch] = useState("")
@@ -270,7 +272,7 @@ export function InviteMemberDialog({ open, onClose, workspaceId }: InviteMemberD
                     {addMembersBatch.isPending
                       ? "Adding…"
                       : selectedUserIds.length <= 1
-                        ? "Add to workspace"
+                        ? `Add to ${label.lower}`
                         : `Add ${selectedUserIds.length} members`}
                   </Button>
                 </div>

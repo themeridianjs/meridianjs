@@ -37,19 +37,8 @@ export const PUT = async (req: any, res: Response, next: NextFunction) => {
         return
       }
       Object.assign(updates, commercials.data)
-      if (req.body.client_id !== undefined) {
-        const current = await projectService.retrieveProject(req.params.id)
-        if (req.body.client_id) {
-          const client = await (req.scope.resolve("clientModuleService") as any).retrieveClient(req.body.client_id).catch(() => null)
-          if (!client || client.workspace_id !== current.workspace_id) {
-            res.status(400).json({ error: { message: "client_id does not belong to this workspace" } })
-            return
-          }
-        }
-        updates.client_id = req.body.client_id || null
-      }
       const project = await projectService.updateProject(req.params.id, updates)
-      await ensureManagerAndExecutive(req.scope.resolve("projectMemberModuleService"), project.id, commercials.data)
+      await ensureManagerAndExecutive(req.scope, project, commercials.data)
       await activityService.recordActivity({
         entity_type: "project", entity_id: req.params.id,
         actor_id: req.user?.id ?? "system", action: "updated", workspace_id: project.workspace_id,

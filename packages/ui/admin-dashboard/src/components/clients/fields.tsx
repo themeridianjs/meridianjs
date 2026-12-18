@@ -1,9 +1,7 @@
 import type { ReactNode } from "react"
-import { useAuth } from "@/stores/auth"
-import { useWorkspaceMembers } from "@/api/hooks/useWorkspaces"
+import { useUserMap } from "@/api/hooks/useUsers"
 import type { ProjectCommercials, ProjectType } from "@/api/hooks/useClients"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
@@ -15,15 +13,16 @@ export const PROJECT_TYPE_LABELS: Record<ProjectType, string> = {
   tm: "Time & material",
 }
 
+/** Wraps its control in a <label>, so the control gets the label as its accessible name. */
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
-    <div className="space-y-1.5">
-      <Label className="text-xs">
+    <label className="block space-y-1.5">
+      <span className="block text-xs font-medium leading-none">
         {label}
         {hint && <span className="ml-1.5 font-normal text-muted-foreground">{hint}</span>}
-      </Label>
+      </span>
       {children}
-    </div>
+    </label>
   )
 }
 
@@ -32,21 +31,21 @@ export function userLabel(u: { first_name?: string | null; last_name?: string | 
   return `${u.first_name ?? ""} ${u.last_name ?? ""}`.trim() || u.email || "—"
 }
 
-/** Picks a member of the current workspace (or nobody). */
+/** Picks anyone in the org (or nobody). Chosen PM/PE are added to the workspace by the server. */
 export function MemberSelect({ value, onChange, placeholder = "Select person" }: {
   value: string | null | undefined
   onChange: (id: string | null) => void
   placeholder?: string
 }) {
-  const { workspace } = useAuth()
-  const { data: members = [] } = useWorkspaceMembers(workspace?.id ?? "")
+  const { data: userMap } = useUserMap()
+  const people = [...(userMap ?? new Map()).entries()].sort((a, b) => a[1].name.localeCompare(b[1].name))
   return (
     <Select value={value || NONE} onValueChange={(v) => onChange(v === NONE ? null : v)}>
       <SelectTrigger className="h-9 text-sm"><SelectValue placeholder={placeholder} /></SelectTrigger>
       <SelectContent>
         <SelectItem value={NONE} className="text-sm text-muted-foreground">None</SelectItem>
-        {members.filter((m) => m.user).map((m) => (
-          <SelectItem key={m.user_id} value={m.user_id} className="text-sm">{userLabel(m.user)}</SelectItem>
+        {people.map(([id, u]) => (
+          <SelectItem key={id} value={id} className="text-sm">{u.name}</SelectItem>
         ))}
       </SelectContent>
     </Select>

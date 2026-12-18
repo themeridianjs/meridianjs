@@ -13,10 +13,12 @@ import { DatePicker } from "@/components/ui/date-picker"
 import { MultiSelect } from "@/components/ui/multi-select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ReportBarChart, formatMinutes } from "@/components/reports/ReportBarChart"
+import { useWorkspaceLabel } from "@/api/hooks/useAppConfig"
 
 const PAGE_SIZE = 20
 
 export function ReportingPage({ workspaceId, orgScope = false }: { workspaceId?: string; orgScope?: boolean }) {
+  const label = useWorkspaceLabel()
   const [from, setFrom] = useState<Date | undefined>(undefined)
   const [to, setTo] = useState<Date | undefined>(undefined)
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([])
@@ -177,7 +179,7 @@ export function ReportingPage({ workspaceId, orgScope = false }: { workspaceId?:
             <div className="flex items-center gap-2">
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0">
                 <Building2 className="h-3.5 w-3.5" />
-                <span className="font-medium">Workspaces</span>
+                <span className="font-medium">{label.many}</span>
               </div>
               {workspacesLoading ? (
                 <Skeleton className="h-8 w-40" />
@@ -295,7 +297,7 @@ export function ReportingPage({ workspaceId, orgScope = false }: { workspaceId?:
               <thead>
                 <tr className="border-b border-border bg-muted/20">
                   <th className="text-left px-6 py-2.5 text-[11px] font-medium text-muted-foreground uppercase tracking-wide">
-                    Workspace
+                    {label.one}
                   </th>
                   <th className="text-left px-6 py-2.5 text-[11px] font-medium text-muted-foreground uppercase tracking-wide">
                     Employee

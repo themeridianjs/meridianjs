@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react"
-import { useNavigate, useParams } from "react-router-dom"
+import { useNavigate } from "react-router-dom"
 import { format } from "date-fns"
 import { Building2, Plus, Search } from "lucide-react"
 import { useClients, type ClientStatus } from "@/api/hooks/useClients"
 import { useUserMap } from "@/api/hooks/useUsers"
-import { usePermission } from "@/stores/auth"
+import { useAuth, usePermission } from "@/stores/auth"
+import { useWorkspaceLabel } from "@/api/hooks/useAppConfig"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -18,8 +19,10 @@ const STATUS_DOT: Record<ClientStatus, string> = {
 }
 const COLS = "md:grid-cols-[2fr_1fr_1fr_1fr_80px_1fr]"
 
+/** Agency-wide directory: every workspace (= client) the user can see. */
 export function ClientsPage() {
-  const { workspace } = useParams<{ workspace: string }>()
+  const { setWorkspace } = useAuth()
+  const label = useWorkspaceLabel()
   const navigate = useNavigate()
   const { data: clients = [], isLoading } = useClients()
   const { data: userMap } = useUserMap()
@@ -30,8 +33,8 @@ export function ClientsPage() {
 
   const filtered = useMemo(
     () => clients.filter((c) =>
-      (status === "all" || c.status === status) &&
-      (!search || c.name.toLowerCase().includes(search.toLowerCase()))
+      (status === "all" || (c.profile?.status ?? "active") === status) &&
+      (!search || c.workspace.name.toLowerCase().includes(search.toLowerCase()))
     ),
     [clients, status, search]
   )
@@ -40,11 +43,11 @@ export function ClientsPage() {
     <div className="p-2 pb-24 md:pb-2">
       <div className="bg-white dark:bg-card border border-border rounded-xl overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-          <h1 className="text-base font-semibold">Clients</h1>
+          <h1 className="text-base font-semibold">All {label.lowerMany}</h1>
           {canManage && (
             <Button size="sm" onClick={() => setCreateOpen(true)}>
               <Plus className="h-4 w-4" />
-              Add client
+              Add {label.lower}
             </Button>
           )}
         </div>
@@ -71,7 +74,7 @@ export function ClientsPage() {
         </div>
 
         <div className={cn("hidden md:grid items-center px-6 py-2.5 border-b border-border text-xs font-medium text-[#6b7280]", COLS)}>
-          <span>Client</span><span>Industry</span><span>Engagement</span><span>Account owner</span><span>Projects</span><span>Since</span>
+          <span>{label.one}</span><span>Industry</span><span>Engagement</span><span>Account owner</span><span>Projects</span><span>Since</span>
         </div>
 
         {isLoading ? (
@@ -83,28 +86,31 @@ export function ClientsPage() {
             <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center mb-3">
               <Building2 className="h-5 w-5 text-muted-foreground" />
             </div>
-            <p className="text-sm font-medium mb-1">{clients.length ? "No clients match" : "No clients yet"}</p>
+            <p className="text-sm font-medium mb-1">{clients.length ? `No ${label.lowerMany} match` : `No ${label.lowerMany} yet`}</p>
             <p className="text-sm text-muted-foreground">
-              {clients.length ? "Try adjusting your filters." : canManage ? "Add a client to create its first project." : "Clients of your projects appear here."}
+              {clients.length ? "Try adjusting your filters." : canManage ? `Add a ${label.lower} to create its first project.` : `${label.many} you belong to appear here.`}
             </p>
           </div>
         ) : (
           <div className="divide-y divide-border">
-            {filtered.map((c) => (
+            {filtered.map(({ workspace: w, profile: c, project_count }) => (
               <button
-                key={c.id}
-                onClick={() => navigate(`/${workspace}/clients/${c.id}`)}
+                key={w.id}
+                onClick={() => {
+                  setWorkspace({ id: w.id, name: w.name, slug: w.slug, logo_url: w.logo_url })
+                  navigate(`/${w.slug}/projects`)
+                }}
                 className={cn("w-full text-left grid grid-cols-1 items-center px-4 md:px-6 py-3 gap-2 hover:bg-[#f9fafb] dark:hover:bg-muted/30 transition-colors", COLS)}
               >
                 <span className="flex items-center gap-2 min-w-0">
-                  <span className={cn("h-1.5 w-1.5 rounded-full shrink-0", STATUS_DOT[c.status])} />
-                  <span className="text-sm font-medium truncate">{c.name}</span>
+                  <span className={cn("h-1.5 w-1.5 rounded-full shrink-0", STATUS_DOT[c?.status ?? "active"])} />
+                  <span className="text-sm font-medium truncate">{w.name}</span>
                 </span>
-                <span className="hidden md:block text-sm text-muted-foreground truncate">{c.industry ?? "—"}</span>
-                <span className="hidden md:block text-sm text-muted-foreground capitalize">{c.engagement === "project" ? "Project-based" : "Retainer"}</span>
-                <span className="hidden md:block text-sm text-muted-foreground truncate">{c.account_owner_id ? userMap?.get(c.account_owner_id)?.name ?? "—" : "—"}</span>
-                <span className="hidden md:block text-sm text-muted-foreground">{c.project_count ?? 0}</span>
-                <span className="hidden md:block text-sm text-muted-foreground">{c.start_date ? format(new Date(c.start_date), "MMM d, yyyy") : "—"}</span>
+                <span className="hidden md:block text-sm text-muted-foreground truncate">{c?.industry ?? "—"}</span>
+                <span className="hidden md:block text-sm text-muted-foreground capitalize">{c ? (c.engagement === "project" ? "Project-based" : "Retainer") : "—"}</span>
+                <span className="hidden md:block text-sm text-muted-foreground truncate">{c?.account_owner_id ? userMap?.get(c.account_owner_id)?.name ?? "—" : "—"}</span>
+                <span className="hidden md:block text-sm text-muted-foreground">{project_count}</span>
+                <span className="hidden md:block text-sm text-muted-foreground">{c?.start_date ? format(new Date(c.start_date), "MMM d, yyyy") : "—"}</span>
               </button>
             ))}
           </div>

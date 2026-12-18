@@ -9,21 +9,24 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Field, MemberSelect, ProjectCommercialsFields } from "./fields"
+import { useWorkspaceLabel } from "@/api/hooks/useAppConfig"
 
-const EMPTY_CLIENT: ClientInput = { name: "", engagement: "retainer" }
+type NewClient = ClientInput & { name: string }
+const EMPTY_CLIENT: NewClient = { name: "", engagement: "retainer" }
 const EMPTY_PROJECT: ProjectCommercials = { project_type: "retainer", hours_carry_forward: false }
 
 const toInt = (v: string) => (v === "" ? null : Math.max(0, Math.round(Number(v))))
 
 export function CreateClientDrawer({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const { workspace } = useAuth()
+  const { setWorkspace } = useAuth()
+  const label = useWorkspaceLabel()
   const navigate = useNavigate()
   const canSeeCommercials = usePermission("client:view_commercials")
   const create = useCreateClient()
-  const [client, setClient] = useState<ClientInput>(EMPTY_CLIENT)
+  const [client, setClient] = useState<NewClient>(EMPTY_CLIENT)
   const [project, setProject] = useState<ProjectCommercials & { name?: string; identifier?: string }>(EMPTY_PROJECT)
 
-  const setC = (patch: Partial<ClientInput>) => setClient((c) => ({ ...c, ...patch }))
+  const setC = (patch: Partial<NewClient>) => setClient((c) => ({ ...c, ...patch }))
   const close = () => {
     onOpenChange(false)
     setClient(EMPTY_CLIENT)
@@ -32,16 +35,17 @@ export function CreateClientDrawer({ open, onOpenChange }: { open: boolean; onOp
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!workspace?.id || !client.name.trim()) return
+    if (!client.name.trim()) return
     create.mutate(
-      { workspace_id: workspace.id, client, project: { ...project, identifier: project.identifier || undefined } },
+      { client, project: { ...project, identifier: project.identifier || undefined } },
       {
-        onSuccess: ({ client: created }) => {
-          toast.success(`${created.name} added with its first project`)
+        onSuccess: ({ workspace }) => {
+          toast.success(`${workspace.name} added with its first project`)
           close()
-          navigate(`/${workspace.slug}/clients/${created.id}`)
+          setWorkspace({ id: workspace.id, name: workspace.name, slug: workspace.slug, logo_url: workspace.logo_url })
+          navigate(`/${workspace.slug}/projects`)
         },
-        onError: (err) => toast.error(err instanceof ApiError ? err.message : "Failed to create client"),
+        onError: (err) => toast.error(err instanceof ApiError ? err.message : `Failed to create ${label.lower}`),
       }
     )
   }
@@ -50,12 +54,12 @@ export function CreateClientDrawer({ open, onOpenChange }: { open: boolean; onOp
     <Drawer open={open} onOpenChange={(o) => !o && close()} dismissible={false}>
       <DrawerContent className="max-w-lg">
         <DrawerHeader>
-          <DrawerTitle>Add client</DrawerTitle>
+          <DrawerTitle>Add {label.lower}</DrawerTitle>
         </DrawerHeader>
         <form onSubmit={submit} className="flex flex-col flex-1 overflow-hidden">
           <DrawerBody className="space-y-6">
             <section className="space-y-4">
-              <Field label="Client name">
+              <Field label={`${label.one} name`}>
                 <Input autoFocus value={client.name} onChange={(e) => setC({ name: e.target.value })} placeholder="Acme Foods" />
               </Field>
               <div className="grid grid-cols-2 gap-3">
