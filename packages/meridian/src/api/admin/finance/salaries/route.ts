@@ -3,6 +3,7 @@ import { requirePermission } from "@meridianjs/auth"
 import { PERMISSIONS } from "@meridianjs/types"
 import { costDaysInMonth, hourlyCost, salaryOn, toYmd } from "@meridianjs/finance"
 import { loadCostCalendar } from "../../../utils/cost-calendar.js"
+import { attendanceContext } from "../../../utils/attendance.js"
 
 /**
  * GET /admin/finance/salaries — every active user with their current salary and this month's hourly cost.
@@ -18,7 +19,7 @@ export const GET = async (req: any, res: Response, next: NextFunction) => {
         finance.listAllHistories(),
         loadCostCalendar(req.scope),
       ])
-      const today = toYmd(new Date())
+      const today = (await attendanceContext(req.scope)).today // org time zone
       const [y, m] = today.split("-").map(Number)
       const workingDays = costDaysInMonth(cal, y, m)
       const hoursPerDay = cal.hours_per_day ?? 8

@@ -86,7 +86,7 @@ export const GET = async (req: any, res: Response, next: NextFunction) => {
       const att = { isWorking: ctx.isWorking, hoursPerDay: await hoursPerDay(scope) }
       const [load, logged] = await Promise.all([
         peopleLoad(scope, [week, addDays(week, 7)], att),
-        (scope.resolve("issueModuleService") as any).aggregateTimeLogMinutes({ from: week, to: today }),
+        (scope.resolve("issueModuleService") as any).aggregateTimeLogMinutes({ from: week, to: today, tz: ctx.tz }),
       ])
       const active = new Set(load.users.map((u: any) => u.id))
       // Capacity so far this week (Monday..today), so mid-week utilisation isn't understated

@@ -13,6 +13,8 @@ export interface ProfitProject {
   end_date: string | null
   total_hours: number | null
   budget: BudgetTerms | null
+  /** Hours logged before the range — fixed projects without an end date earn against the remaining total */
+  hours_before?: number
 }
 
 export interface HoursRow { user_id: string; project_id: string; date: string; minutes: number }
@@ -77,7 +79,11 @@ export function projectRevenue(
     const share = from > to ? 0 : days(from, to) / days(p.start_date, p.end_date)
     return { revenue: round2(b.amount * share) }
   }
-  if (p.total_hours && p.total_hours > 0) return { revenue: round2(b.amount * Math.min(1, hoursInRange / p.total_hours)) }
+  if (p.total_hours && p.total_hours > 0) {
+    // Cap across months too: only the part of total_hours not used before the range can earn
+    const T = p.total_hours, before = p.hours_before ?? 0
+    return { revenue: round2(b.amount * (Math.min(T, before + hoursInRange) - Math.min(T, before)) / T) }
+  }
   return { revenue: null, flag: "no_dates" }
 }
 

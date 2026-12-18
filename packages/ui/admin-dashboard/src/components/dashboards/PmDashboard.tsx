@@ -11,6 +11,18 @@ import { Badge, Card, Empty, IssueLine, Meter, TH, hrs, money, negTone, pctText 
 
 const TYPE_LABEL: Record<string, string> = { retainer: "Retainer", fixed: "Fixed fee", tm: "Time & material", project: "Project" }
 
+/** Revenue / profit / margin for one period kind of a client's projects (never mixed). */
+function ClientMoney({ label, m }: { label: string; m: PmClient["money"] }) {
+  if (!m) return null
+  return (
+    <>
+      <div><dt className="text-muted-foreground">Revenue · {label}</dt><dd className="tabular-nums font-medium">{money(m.revenue)}</dd></div>
+      <div><dt className="text-muted-foreground">Profit · {label}</dt><dd className={cn("tabular-nums font-medium", negTone(m.profit))}>{money(m.profit)}</dd></div>
+      <div><dt className="text-muted-foreground">Margin · {label}</dt><dd className={cn("tabular-nums font-medium", negTone(m.margin_pct))}>{pctText(m.margin_pct)}</dd></div>
+    </>
+  )
+}
+
 function ExhaustionBadge({ near, exhausted }: { near: boolean; exhausted: boolean }) {
   if (exhausted) return <Badge tone="red">Exhausted</Badge>
   if (near) return <Badge tone="amber">Near limit</Badge>
@@ -43,13 +55,8 @@ function ClientCard({ c }: { c: PmClient }) {
         <div><dt className="text-muted-foreground">This month</dt><dd className="tabular-nums font-medium">{hrs(c.hours_month)}</dd></div>
         <div><dt className="text-muted-foreground">Total</dt><dd className="tabular-nums font-medium">{hrs(c.hours_total)}</dd></div>
         <div><dt className="text-muted-foreground">Open / overdue</dt><dd className="tabular-nums font-medium">{c.open} / <span className={c.overdue ? "text-red-600 dark:text-red-400" : ""}>{c.overdue}</span></dd></div>
-        {c.money && (
-          <>
-            <div><dt className="text-muted-foreground">Revenue</dt><dd className="tabular-nums font-medium">{money(c.money.revenue)}</dd></div>
-            <div><dt className="text-muted-foreground">Profit</dt><dd className={cn("tabular-nums font-medium", negTone(c.money.profit))}>{money(c.money.profit)}</dd></div>
-            <div><dt className="text-muted-foreground">Margin</dt><dd className={cn("tabular-nums font-medium", negTone(c.money.margin_pct))}>{pctText(c.money.margin_pct)}</dd></div>
-          </>
-        )}
+        <ClientMoney label="This month" m={c.money} />
+        <ClientMoney label="Lifetime" m={c.money_lifetime} />
       </dl>
     </div>
   )
@@ -102,6 +109,9 @@ function ProjectTable({ projects, showMoney }: { projects: PmProject[]; showMone
                         ? <Link to={`/${p.workspace_slug}/projects/${p.identifier}/finance`} className="font-medium truncate hover:underline">{p.name}</Link>
                         : <span className="font-medium truncate">{p.name}</span>}
                       <ExhaustionBadge near={p.near_exhaustion} exhausted={p.exhausted} />
+                      {showMoney && p.money && p.money_period === "lifetime" && (
+                        <span title="Fixed and T&M money covers the whole contract so far, not just this month"><Badge tone="muted">Lifetime</Badge></span>
+                      )}
                     </div>
                     {p.project_type && <p className="text-xs text-muted-foreground pl-6">{TYPE_LABEL[p.project_type]}</p>}
                   </td>

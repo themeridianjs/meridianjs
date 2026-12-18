@@ -91,6 +91,8 @@ export async function requireProjectFinance(
 /** Calendar, salaries and today, loaded once and shared across projects (the alerts job loops over many). */
 export interface FinanceContext {
   today: string
+  /** Org calendar time zone: days of time logs are counted in it */
+  tz: string
   isWorking: (date: string) => boolean
   cal: CostCalendar
   histories: Map<string, SalaryRow[]>
@@ -102,7 +104,7 @@ export async function loadFinanceContext(scope: any): Promise<FinanceContext> {
     loadCostCalendar(scope),
     (scope.resolve("financeModuleService") as any).listAllHistories(),
   ])
-  return { today: att.today, isWorking: att.isWorking, cal, histories }
+  return { today: att.today, tz: att.timezone, isWorking: att.isWorking, cal, histories }
 }
 
 export function toHoursProject(p: any): HoursProject {
@@ -115,14 +117,17 @@ export function toHoursProject(p: any): HoursProject {
   }
 }
 
-async function projectLogs(scope: any, projectId: string): Promise<HoursLog[]> {
+/** YYYY-MM-DD of an instant in the given time zone (matches aggregateTimeLogMinutes' buckets). */
+const ymdIn = (d: Date, tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(d)
+
+async function projectLogs(scope: any, projectId: string, tz: string): Promise<HoursLog[]> {
   const { time_logs } = await (scope.resolve("issueModuleService") as any)
     .listTimeLogsForReporting({ project_id: projectId, limit: Number.MAX_SAFE_INTEGER })
   const logs: HoursLog[] = []
   for (const l of time_logs as any[]) {
     const when = l.logged_date ?? l.started_at
     if (!l.duration_minutes || !when) continue // running timers have no duration yet
-    logs.push({ user_id: l.user_id, minutes: l.duration_minutes, date: toYmd(new Date(when)) })
+    logs.push({ user_id: l.user_id, minutes: l.duration_minutes, date: ymdIn(new Date(when), tz) })
   }
   return logs
 }
@@ -199,7 +204,7 @@ export async function loadProjectFinance(
 ) {
   const finance = scope.resolve("financeModuleService") as any
   const [logs, limits, members] = await Promise.all([
-    projectLogs(scope, project.id),
+    projectLogs(scope, project.id, opts.ctx?.tz ?? (await (scope.resolve("orgCalendarModuleService") as any).getOrCreateCalendar()).timezone),
     finance.listProjectHoursLimits({ project_id: project.id }),
     (scope.resolve("projectMemberModuleService") as any).listProjectMembers(project.id),
   ])
@@ -232,7 +237,7 @@ export async function loadProjectsFinance(
   const ids = projects.map((p) => p.id as string)
   const finance = scope.resolve("financeModuleService") as any
   const [days, limits, members, budgets, expenses, allocs] = await Promise.all([
-    (scope.resolve("issueModuleService") as any).aggregateTimeLogMinutes({ from: "2000-01-01", to: lastDayOfMonth(ctx.today.slice(0, 7) > month ? ctx.today.slice(0, 7) : month), project_ids: ids }),
+    (scope.resolve("issueModuleService") as any).aggregateTimeLogMinutes({ tz: ctx.tz, from: "2000-01-01", to: lastDayOfMonth(ctx.today.slice(0, 7) > month ? ctx.today.slice(0, 7) : month), project_ids: ids }),
     finance.listProjectHoursLimits({ project_id: { $in: ids } }, { limit: 100000 }),
     (scope.resolve("projectMemberModuleService") as any).listProjectMembersForProjects(ids),
     finance.listProjectBudgets({ project_id: { $in: ids } }, { limit: 100000 }),

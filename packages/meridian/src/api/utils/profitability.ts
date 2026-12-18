@@ -33,13 +33,21 @@ export async function loadProfitability(req: any, level: ProfitLevel, range: Mon
   }
   const projectIds = projects.map((p) => p.id as string)
 
-  const [budgets, expenses, hours, ctx] = await Promise.all([
+  const ctx = await loadFinanceContext(scope)
+  const [budgets, expenses, hours] = await Promise.all([
     finance.listProjectBudgets({}, { limit: 100000 }),
     finance.listProjectExpenses({}, { limit: 100000 }),
-    (scope.resolve("issueModuleService") as any).aggregateTimeLogMinutes({ ...bounds, project_ids: projectIds }),
-    loadFinanceContext(scope),
+    (scope.resolve("issueModuleService") as any).aggregateTimeLogMinutes({ ...bounds, project_ids: projectIds, tz: ctx.tz }),
   ])
   const budgetOf = new Map((budgets as any[]).map((b) => [b.project_id, b]))
+  // Fixed projects with no end date earn by hours: they need the hours logged before the range
+  const byHours = projects.filter((p) => !p.end_date && p.total_hours && budgetOf.get(p.id)?.billing === "fixed").map((p) => p.id as string)
+  const before = new Map<string, number>()
+  if (byHours.length && bounds.from > "2000-01-01") {
+    const prevDay = new Date(Date.parse(`${bounds.from}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10)
+    const rows: any[] = await (scope.resolve("issueModuleService") as any).aggregateTimeLogMinutes({ from: "2000-01-01", to: prevDay, project_ids: byHours, tz: ctx.tz })
+    for (const r of rows) before.set(r.project_id, (before.get(r.project_id) ?? 0) + r.minutes / 60)
+  }
   const input: ProfitProject[] = projects.map((p) => {
     const b = budgetOf.get(p.id)
     return {
@@ -50,6 +58,7 @@ export async function loadProfitability(req: any, level: ProfitLevel, range: Mon
       start_date: p.start_date ? toYmd(p.start_date) : p.created_at ? toYmd(p.created_at) : null,
       end_date: p.end_date ? toYmd(p.end_date) : null,
       total_hours: p.total_hours ?? null,
+      hours_before: before.get(p.id) ?? 0,
       budget: b ? { billing: b.billing, amount: b.amount ?? null, billing_rate: b.billing_rate ?? null } : null,
     }
   })

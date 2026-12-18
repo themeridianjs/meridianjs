@@ -81,6 +81,8 @@ export interface PmProject {
   open: number
   overdue: number
   money: PmMoney | null
+  /** "month" for retainers; "lifetime" for fixed and T&M (the contract so far) */
+  money_period: "month" | "lifetime"
   near_exhaustion: boolean
   exhausted: boolean
 }
@@ -97,7 +99,10 @@ export interface PmClient {
   hours_allocated: number | null
   open: number
   overdue: number
+  /** Retainer projects, for the selected month */
   money: PmMoney | null
+  /** Fixed and T&M projects, whole contract so far */
+  money_lifetime: PmMoney | null
   near_exhaustion: boolean
 }
 

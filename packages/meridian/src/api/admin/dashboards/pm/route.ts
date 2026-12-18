@@ -76,6 +76,8 @@ export const GET = async (req: any, res: Response, next: NextFunction) => {
           .sort((a, b) => b.hours - a.hours),
         ...counts.get(p.id)!,
         money,
+        // Retainers are measured per month; fixed and T&M money is the whole contract so far
+        money_period: (h.period.key === "total" ? "lifetime" : "month") as "lifetime" | "month",
         currency: f.budget?.currency ?? null,
         near_exhaustion: (hoursPct ?? 0) >= HOURS_WARN_PCT || (budgetPct ?? 0) >= warnBudget,
         exhausted: (hoursPct ?? 0) >= 100 || (budgetPct ?? 0) >= 100,
@@ -86,12 +88,20 @@ export const GET = async (req: any, res: Response, next: NextFunction) => {
     const byWs = new Map<string, typeof rows>()
     for (const r of rows) byWs.set(r.workspace_id, [...(byWs.get(r.workspace_id) ?? []), r])
     const clients = [...byWs].map(([wsId, rs]) => {
-      const withMoney = rs.filter((r) => r.money)
       const withAlloc = rs.filter((r) => r.hours.allocated != null)
       const sum = (xs: typeof rs, f: (r: (typeof rs)[number]) => number | null | undefined) => round(xs.reduce((s, r) => s + (f(r) ?? 0), 0))
-      const revenue = withMoney.some((r) => r.money!.revenue != null) ? sum(withMoney, (r) => r.money!.revenue) : null
-      const cost = sum(withMoney, (r) => r.money!.actual_cost)
-      const profit = revenue == null ? null : round(revenue - cost)
+      // Never add a retainer's month to a fixed project's lifetime: one total per period kind
+      const moneyOf = (xs: typeof rs) => {
+        if (!xs.length) return null
+        const revenue = xs.some((r) => r.money!.revenue != null) ? sum(xs, (r) => r.money!.revenue) : null
+        const cost = sum(xs, (r) => r.money!.actual_cost)
+        const profit = revenue == null ? null : round(revenue - cost)
+        return {
+          revenue, actual_cost: cost, expenses: sum(xs, (r) => r.money!.expenses), profit,
+          margin_pct: revenue && profit != null ? Math.round((profit / revenue) * 1000) / 10 : null,
+        }
+      }
+      const withMoney = rs.filter((r) => r.money)
       return {
         workspace_id: wsId,
         workspace_slug: wsById.get(wsId)?.slug ?? null,
@@ -104,12 +114,8 @@ export const GET = async (req: any, res: Response, next: NextFunction) => {
         hours_allocated: withAlloc.length ? sum(withAlloc, (r) => r.hours.allocated) : null,
         open: sum(rs, (r) => r.open),
         overdue: sum(rs, (r) => r.overdue),
-        money: withMoney.length
-          ? {
-              revenue, actual_cost: cost, expenses: sum(withMoney, (r) => r.money!.expenses), profit,
-              margin_pct: revenue && profit != null ? Math.round((profit / revenue) * 1000) / 10 : null,
-            }
-          : null,
+        money: moneyOf(withMoney.filter((r) => r.money_period === "month")),
+        money_lifetime: moneyOf(withMoney.filter((r) => r.money_period === "lifetime")),
         near_exhaustion: rs.some((r) => r.near_exhaustion),
       }
     }).sort((a, b) => Number(b.near_exhaustion) - Number(a.near_exhaustion) || a.name.localeCompare(b.name))

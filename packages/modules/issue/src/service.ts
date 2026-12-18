@@ -337,11 +337,12 @@ export class IssueModuleService extends MeridianService({
    * SQL so roll-ups don't load every log. Projects come from the (non-deleted) issue, like the
    * reporting filter; days are bucketed in the server's time zone to match `toYmd`.
    */
-  async aggregateTimeLogMinutes(filters: { from: string; to: string; project_ids?: string[] }): Promise<
+  async aggregateTimeLogMinutes(filters: { from: string; to: string; project_ids?: string[]; tz?: string }): Promise<
     { user_id: string; project_id: string; date: string; minutes: number }[]
   > {
     if (filters.project_ids && !filters.project_ids.length) return []
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
+    // Bucket days in the org's time zone (callers pass it); the server's is only a fallback
+    const tz = filters.tz || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
     const params: unknown[] = [tz, filters.from, filters.to]
     let projectFilter = ""
     if (filters.project_ids) {

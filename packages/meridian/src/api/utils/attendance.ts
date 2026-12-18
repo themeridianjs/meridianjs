@@ -6,6 +6,7 @@ export async function attendanceContext(scope: any) {
   const [calendar, holidays] = await Promise.all([svc.getOrCreateCalendar(), svc.listOrgHolidays({})])
   return {
     today: todayIn(calendar.timezone),
+    timezone: calendar.timezone as string,
     hoursPerDay: (calendar.hours_per_day as number | null) ?? 8,
     isWorking: (date: string) => isWorkingDay(date, calendar.working_days, holidays),
   }

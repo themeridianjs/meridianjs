@@ -21,6 +21,16 @@ describe("projectRevenue", () => {
     expect(projectRevenue(p, range, 300).revenue).toBe(5000)
     expect(projectRevenue({ ...p, total_hours: null }, range, 25)).toEqual({ revenue: null, flag: "no_dates" })
   })
+  it("fixed without an end date never earns more than the contract across months", () => {
+    const p: ProfitProject = { ...base, id: "f", total_hours: 100, budget: { billing: "fixed", amount: 100000, billing_rate: null } }
+    const jan = projectRevenue(p, { from: "2026-01", to: "2026-01" }, 120).revenue!
+    const feb = projectRevenue({ ...p, hours_before: 120 }, { from: "2026-02", to: "2026-02" }, 50).revenue!
+    expect(jan + feb).toBe(100000)
+    expect(projectRevenue(p, { from: "2026-01", to: "2026-02" }, 170).revenue).toBe(100000)
+    // 40h before + 30h now on 100h → 30% of the amount
+    expect(projectRevenue({ ...p, hours_before: 40 }, range, 30).revenue).toBe(30000)
+  })
+
   it("tm: hours × rate; no budget is flagged", () => {
     expect(projectRevenue({ ...base, id: "t", budget: { billing: "tm", amount: null, billing_rate: 50 } }, range, 10).revenue).toBe(500)
     expect(projectRevenue({ ...base, id: "x", budget: null }, range, 10)).toEqual({ revenue: null, flag: "no_budget" })

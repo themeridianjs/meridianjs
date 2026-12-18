@@ -24,12 +24,12 @@ export class FinanceModuleService extends MeridianService({
 
   /** Salary history of one user, oldest first. */
   async listCostHistory(userId: string): Promise<any[]> {
-    return (this as any).listEmployeeCosts({ user_id: userId }, { orderBy: { effective_from: "ASC" } })
+    return (this as any).listEmployeeCosts({ user_id: userId }, { orderBy: { effective_from: "ASC" }, limit: Number.MAX_SAFE_INTEGER })
   }
 
   /** All salary rows grouped by user, oldest first (input for cost calculations). */
   async listAllHistories(): Promise<Map<string, SalaryRow[]>> {
-    const rows: any[] = await (this as any).listEmployeeCosts({}, { orderBy: { effective_from: "ASC" } })
+    const rows: any[] = await (this as any).listEmployeeCosts({}, { orderBy: { effective_from: "ASC" }, limit: Number.MAX_SAFE_INTEGER })
     const byUser = new Map<string, SalaryRow[]>()
     for (const r of rows) {
       const list = byUser.get(r.user_id) ?? []
