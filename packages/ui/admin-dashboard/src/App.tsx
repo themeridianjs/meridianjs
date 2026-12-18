@@ -2,7 +2,7 @@ import { Navigate, Route, Routes, useNavigate, useParams, useLocation } from "re
 import { useEffect, useRef, lazy, Suspense, type ReactNode } from "react"
 import Logo from "@/components/Logo"
 import { useQueryClient } from "@tanstack/react-query"
-import { useAuth } from "@/stores/auth"
+import { useAuth, usePermission } from "@/stores/auth"
 import { useWorkspaces } from "@/api/hooks/useWorkspaces"
 import { useSetupStatus } from "@/api/hooks/useAuth"
 import { useRealtimeEvents } from "@/hooks/useRealtimeEvents"
@@ -65,12 +65,9 @@ function RequireSuperAdmin({ children }: { children: ReactNode }) {
   return <>{children}</>
 }
 
-function RequireAdmin({ children }: { children: ReactNode }) {
-  const { user } = useAuth()
-  const isGlobalAdmin = user?.roles?.includes("super-admin") || user?.roles?.includes("admin")
-  const hasWorkspaceAdmin = user?.permissions?.includes("workspace:admin")
-  if (isGlobalAdmin || hasWorkspaceAdmin) return <>{children}</>
-  return <Navigate to="/" replace />
+function RequirePermission({ perm, children }: { perm: string; children: ReactNode }) {
+  if (!usePermission(perm)) return <Navigate to="/" replace />
+  return <>{children}</>
 }
 
 function RedirectIfAuth({ children }: { children: ReactNode }) {
@@ -266,9 +263,9 @@ export function App() {
         path="/reporting"
         element={
           <RequireAuth>
-            <RequireAdmin>
+            <RequirePermission perm="workspace:admin">
               <ReportingLayout />
-            </RequireAdmin>
+            </RequirePermission>
           </RequireAuth>
         }
       >
@@ -280,9 +277,9 @@ export function App() {
         path="/team"
         element={
           <RequireAuth>
-            <RequireAdmin>
+            <RequirePermission perm="workspace:admin">
               <TeamDashboardLayout />
-            </RequireAdmin>
+            </RequirePermission>
           </RequireAuth>
         }
       >
@@ -294,9 +291,9 @@ export function App() {
         path="/org"
         element={
           <RequireAuth>
-            <RequireAdmin>
+            <RequirePermission perm="org:settings">
               <OrgSettingsLayout />
-            </RequireAdmin>
+            </RequirePermission>
           </RequireAuth>
         }
       >
@@ -389,7 +386,7 @@ export function App() {
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="reporting" element={<Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">Loading…</div>}><WorkspaceReportingPage /></Suspense>} />
         <Route path="settings" element={<WorkspaceSettingsPage />} />
-        <Route path="roles" element={<RequireSuperAdmin><RolesPage /></RequireSuperAdmin>} />
+        <Route path="roles" element={<RequirePermission perm="role:assign"><RolesPage /></RequirePermission>} />
       </Route>
 
       {/* Fallback */}

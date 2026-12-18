@@ -1,5 +1,5 @@
 import type { Response, NextFunction } from "express"
-import { ROLES } from "@meridianjs/types"
+import { ROLES, effectiveRoles } from "@meridianjs/types"
 import { authenticateJWT } from "./middleware.js"
 
 /** Personal access tokens are prefixed so the two credential kinds are distinguishable. */
@@ -75,7 +75,7 @@ export function createAuthenticate(opts: { enforceMethodScopes: boolean }) {
       req.user = {
         id: user.id,
         workspaceId: null,
-        roles: [user.role ?? ROLES.MEMBER],
+        roles: effectiveRoles([user.role ?? ROLES.MEMBER], permissions),
         permissions,
         jti: null,
         authType: "api-token",

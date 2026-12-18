@@ -32,3 +32,14 @@ describe("requirePermission strict finance rules", () => {
     expect(run(undefined, "issue:create").allowed).toBe(false)
   })
 })
+
+import { effectiveRoles } from "@meridianjs/types"
+describe("effectiveRoles", () => {
+  it("adds admin for org:view_all holders", () => {
+    expect(effectiveRoles(["member"], ["org:view_all"])).toEqual(["member", "admin"])
+  })
+  it("leaves others alone", () => {
+    expect(effectiveRoles(["member"], ["finance:view_all"])).toEqual(["member"])
+    expect(effectiveRoles(["super-admin"], ["org:view_all"])).toEqual(["super-admin"])
+  })
+})

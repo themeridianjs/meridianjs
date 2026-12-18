@@ -19,7 +19,7 @@ import {
 import { toast } from "sonner"
 import { useProjects } from "@/api/hooks/useProjects"
 import { useWorkspaces, useSearchWorkspaces, useRequestWorkspaceAccess, useWorkspaceAccessRequests } from "@/api/hooks/useWorkspaces"
-import { useAuth } from "@/stores/auth"
+import { useAuth, usePermission } from "@/stores/auth"
 import { useCommandPalette } from "@/stores/command-palette"
 import {
   Sidebar as SidebarRoot,
@@ -381,10 +381,9 @@ export function AppSidebar({ ...props }: SidebarProps) {
   const isGlobalReportingActive = location.pathname.startsWith("/reporting")
   const isTeamDashboardActive = location.pathname.startsWith("/team")
   const isOrgSettingsActive = location.pathname.startsWith("/org/settings")
-  const isSuperAdmin = user?.roles?.includes("super-admin") ?? false
-  const isGlobalAdmin = isSuperAdmin || (user?.roles?.includes("admin") ?? false)
-  const hasWorkspaceAdmin = user?.permissions?.includes("workspace:admin") ?? false
-  const isPrivileged = isGlobalAdmin || hasWorkspaceAdmin
+  const canSeeTeam = usePermission("workspace:admin")
+  const canOrgSettings = usePermission("org:settings")
+  const canAssignRoles = usePermission("role:assign")
 
   return (
     <SidebarRoot collapsible="offcanvas" {...props}>
@@ -409,47 +408,46 @@ export function AppSidebar({ ...props }: SidebarProps) {
                 </SidebarMenuButton>
               </SidebarMenuItem>
 
-              {/* My Tasks */}
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={isMyTasksActive} tooltip="My Tasks">
-                  <NavLink to={`/${ws}/my-tasks`}>
-                    <CheckSquare />
-                    <span>My Tasks</span>
-                  </NavLink>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
+              {/* BRD main menu, in order. Items gated by `requires` (same rule as the server).
+                  Overview, Clients, Resource Planning and Finance are added with their phases. */}
+              {[
+                { to: `/${ws}/projects`, label: "Projects", icon: Layers, active: isProjectsActive, badge: projectPendingCount, end: true },
+                { to: `/${ws}/my-tasks`, label: "Tickets & Tasks", icon: CheckSquare, active: isMyTasksActive },
+                { to: "/team", label: "Teams", icon: Users, active: isTeamDashboardActive, show: canSeeTeam },
+                { to: `/${ws}/reporting`, label: "Reports & JSR", icon: BarChart2, active: isWorkspaceReportingActive },
+                { to: "/reporting", label: "Agency Reports", icon: BarChart2, active: isGlobalReportingActive, show: canSeeTeam },
+                { to: "/org/settings", label: "Organization Settings", icon: Settings2, active: isOrgSettingsActive, show: canOrgSettings },
+              ]
+                .filter((item) => item.show !== false)
+                .map((item) => (
+                  <SidebarMenuItem key={item.to}>
+                    <SidebarMenuButton asChild isActive={item.active} tooltip={item.label}>
+                      <NavLink to={item.to} end={item.end}>
+                        <item.icon />
+                        <span className="flex-1">{item.label}</span>
+                        {!!item.badge && (
+                          <span className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-medium text-white">
+                            {item.badge > 9 ? "9+" : item.badge}
+                          </span>
+                        )}
+                      </NavLink>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
 
-              {/* Projects */}
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={isProjectsActive} tooltip="Projects">
-                  <NavLink to={`/${ws}/projects`} end>
-                    <Layers />
-                    <span className="flex-1">Projects</span>
-                    {projectPendingCount > 0 && (
-                      <span className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-medium text-white">
-                        {projectPendingCount > 9 ? "9+" : projectPendingCount}
-                      </span>
-                    )}
-                  </NavLink>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-
+        <SidebarSeparator />
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <SidebarMenu>
               {/* Notifications */}
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={isNotificationsActive} tooltip="Notifications">
                   <NavLink to={`/${ws}/notifications`}>
                     <Bell />
                     <span>Notifications</span>
-                  </NavLink>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-
-              {/* Reports (workspace-scoped) */}
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={isWorkspaceReportingActive} tooltip="Reports">
-                  <NavLink to={`/${ws}/reporting`}>
-                    <BarChart2 />
-                    <span>Reports</span>
                   </NavLink>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -503,49 +501,11 @@ export function AppSidebar({ ...props }: SidebarProps) {
           </>
         )}
 
-        {/* Global section — admin/super-admin only */}
-        {isPrivileged && (
-          <>
-            <SidebarSeparator />
-            <SidebarGroup>
-              <SidebarGroupLabel>Global</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton asChild isActive={isGlobalReportingActive} tooltip="Global Reports">
-                      <NavLink to="/reporting">
-                        <BarChart2 />
-                        <span>Global Reports</span>
-                      </NavLink>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton asChild isActive={isTeamDashboardActive} tooltip="Team Dashboard">
-                      <NavLink to="/team">
-                        <Users />
-                        <span>Team Dashboard</span>
-                      </NavLink>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton asChild isActive={isOrgSettingsActive} tooltip="Org Settings">
-                      <NavLink to="/org/settings">
-                        <Settings2 />
-                        <span>Org Settings</span>
-                      </NavLink>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          </>
-        )}
-
         {/* Settings / Roles — pushed to bottom */}
         <SidebarGroup className="mt-auto">
           <SidebarGroupContent>
             <SidebarMenu>
-              {isSuperAdmin && (
+              {canAssignRoles && (
                 <SidebarMenuItem>
                   <SidebarMenuButton asChild isActive={isRolesActive} tooltip="Roles & Permissions">
                     <NavLink to={`/${ws}/roles`}>

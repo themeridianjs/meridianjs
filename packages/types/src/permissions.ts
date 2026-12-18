@@ -19,6 +19,8 @@ export const PERMISSIONS = {
   FINANCE_REQUEST_BUDGET_CHANGE: "finance:request_budget_change",
   REPORT_JSR: "report:jsr",
   ORG_SETTINGS: "org:settings",
+  /** Org-wide data visibility (all workspaces/projects), like the coarse `admin` role. */
+  ORG_VIEW_ALL: "org:view_all",
   ROLE_ASSIGN: "role:assign",
 } as const
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]
@@ -98,4 +100,14 @@ export function hasPermission(
   if (roles.includes("super-admin")) return true
   if (!STRICT_PERMISSIONS.includes(perm) && roles.includes("admin")) return true
   return (user?.permissions ?? []).includes(perm)
+}
+
+/**
+ * Roles to put in a token: holders of `org:view_all` (Super Admin, HR / Founder app-roles)
+ * also get `admin`, so every coarse visibility check treats them as org-wide.
+ */
+export function effectiveRoles(roles: string[], permissions: string[]): string[] {
+  if (!permissions.includes(PERMISSIONS.ORG_VIEW_ALL)) return roles
+  if (roles.includes("super-admin") || roles.includes("admin")) return roles
+  return [...roles, "admin"]
 }

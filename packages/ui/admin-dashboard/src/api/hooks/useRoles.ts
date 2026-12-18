@@ -153,6 +153,7 @@ export const ALL_PERMISSIONS: { group: string; permissions: { key: string; label
     group: "Organization",
     permissions: [
       { key: "org:settings", label: "Organization settings, calendar and user management" },
+      { key: "org:view_all", label: "See all workspaces, projects and people (org-wide admin visibility)" },
     ],
   },
   {
