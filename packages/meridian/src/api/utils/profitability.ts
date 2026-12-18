@@ -1,10 +1,10 @@
 import { can } from "@meridianjs/auth"
-import { PERMISSIONS, PROJECT_ROLES } from "@meridianjs/types"
+import { PERMISSIONS } from "@meridianjs/types"
 import {
   costOfLogs, profitability, rangeBounds, toYmd,
   type MonthRange, type ProfitLevel, type ProfitProject,
 } from "@meridianjs/finance"
-import { loadFinanceContext } from "./project-finance.js"
+import { loadFinanceContext, managedProjectIds } from "./project-finance.js"
 
 /** Levels the caller may open. Per-person levels expose salary-derived cost. */
 export function profitLevels(req: any): ProfitLevel[] {
@@ -16,17 +16,6 @@ export function profitLevels(req: any): ProfitLevel[] {
     ...(salary ? (["department", "individual"] as const) : []),
     ...(all ? (["agency"] as const) : []),
   ]
-}
-
-/** Project ids the caller manages (project field or project-member manager role). */
-async function managedProjectIds(req: any, projects: any[]): Promise<Set<string>> {
-  const me = req.user?.id
-  const ids = new Set(projects.filter((p) => p.manager_id === me).map((p) => p.id as string))
-  if (!projects.length) return ids
-  const members = await (req.scope.resolve("projectMemberModuleService") as any)
-    .listProjectMembersForProjects(projects.map((p) => p.id))
-  for (const m of members) if (m.user_id === me && m.role === PROJECT_ROLES.MANAGER) ids.add(m.project_id)
-  return ids
 }
 
 const fullName = (u: any) => [u.first_name, u.last_name].filter(Boolean).join(" ") || u.email
@@ -55,7 +44,8 @@ export async function loadProfitability(req: any, level: ProfitLevel, range: Mon
     const b = budgetOf.get(p.id)
     return {
       id: p.id,
-      client_id: p.client_id ?? null,
+      // The workspace is the client
+      client_id: p.workspace_id ?? null,
       // No start date: a retainer starts when the project was created, not at the dawn of time
       start_date: p.start_date ? toYmd(p.start_date) : p.created_at ? toYmd(p.created_at) : null,
       end_date: p.end_date ? toYmd(p.end_date) : null,
@@ -87,16 +77,16 @@ export async function loadProfitability(req: any, level: ProfitLevel, range: Mon
   const projectById = new Map(projects.map((p) => [p.id, p]))
   let clientById = new Map<string, any>()
   if (level === "client" || level === "project") {
-    const clientIds = [...new Set(projects.map((p) => p.client_id).filter(Boolean))]
-    const clients: any[] = clientIds.length
-      ? await (scope.resolve("clientModuleService") as any).listClients({ id: { $in: clientIds } }, { limit: 100000 })
+    const wsIds = [...new Set(projects.map((p) => p.workspace_id).filter(Boolean))]
+    const workspaces: any[] = wsIds.length
+      ? await (scope.resolve("workspaceModuleService") as any).listWorkspaces({ id: wsIds }, { limit: 100000 })
       : []
-    clientById = new Map(clients.map((c) => [c.id, c]))
+    clientById = new Map(workspaces.map((w) => [w.id, w]))
   }
   const labelled = rows.map((r) => {
     if (level === "project") {
       const p = projectById.get(r.key)
-      return { ...r, label: p?.name ?? "Unknown project", identifier: p?.identifier ?? null, workspace_id: p?.workspace_id ?? null, client_name: clientById.get(p?.client_id)?.name ?? null }
+      return { ...r, label: p?.name ?? "Unknown project", identifier: p?.identifier ?? null, workspace_id: p?.workspace_id ?? null, client_name: clientById.get(p?.workspace_id)?.name ?? null }
     }
     if (level === "client") return { ...r, label: r.key ? clientById.get(r.key)?.name ?? "Unknown client" : "No client" }
     if (level === "individual") {

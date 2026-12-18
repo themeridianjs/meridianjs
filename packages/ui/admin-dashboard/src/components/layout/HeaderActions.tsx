@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom"
-import { BarChart2, Bell, Building2, IndianRupee, Settings, Users, Wallet, type LucideIcon } from "lucide-react"
+import { BarChart2, Bell, Building2, Home, IndianRupee, Settings, Users, Wallet, type LucideIcon } from "lucide-react"
 import { ThemeToggle } from "@/components/theme/ThemeToggle"
 import { GlobalTimer } from "@/components/layout/GlobalTimer"
 import { HeaderAttendance } from "@/components/people/Attendance"
@@ -63,6 +63,7 @@ export function HeaderActions() {
     <div className="ml-auto flex items-center gap-1">
       <GlobalTimer />
       <HeaderAttendance />
+      <NavIcon to="/overview" label="Overview" icon={Home} />
       {canSeeClients && workspace && (
         <NavIcon to={`/${workspace.slug}/clients`} label={`All ${label.lowerMany}`} icon={Building2} className={agency} />
       )}

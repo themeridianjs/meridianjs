@@ -1,6 +1,6 @@
 import { Navigate, Route, Routes, useNavigate, useParams, useLocation } from "react-router-dom"
 import { useEffect, useRef, lazy, Suspense, type ReactNode } from "react"
-import { IndianRupee } from "lucide-react"
+import { Home, IndianRupee } from "lucide-react"
 import Logo from "@/components/Logo"
 import { useQueryClient } from "@tanstack/react-query"
 import { useAuth, usePermission } from "@/stores/auth"
@@ -50,6 +50,7 @@ const ProfilePage = lazy(() => import("@/pages/ProfilePage").then(m => ({ defaul
 
 const ProjectTimelinePage = lazy(() => import("@/pages/ProjectTimelinePage").then(m => ({ default: m.ProjectTimelinePage })))
 const ProjectFinancePage = lazy(() => import("@/pages/ProjectFinancePage").then(m => ({ default: m.ProjectFinancePage })))
+const OverviewPage = lazy(() => import("@/pages/OverviewPage").then(m => ({ default: m.OverviewPage })))
 const FinancePage = lazy(() => import("@/pages/FinancePage").then(m => ({ default: m.FinancePage })))
 const ProjectHealthPage = lazy(() => import("@/pages/ProjectHealthPage").then(m => ({ default: m.ProjectHealthPage })))
 const HealthReportDetailPage = lazy(() => import("@/pages/HealthReportDetailPage").then(m => ({ default: m.HealthReportDetailPage })))
@@ -120,7 +121,7 @@ function WorkspaceRedirect() {
     if (workspace) {
       const stillAccessible = workspaces.some((w) => w.id === workspace.id)
       if (stillAccessible) {
-        navigate(`/${workspace.slug}/projects`, { replace: true })
+        navigate("/overview", { replace: true })
         return
       }
       // Stored workspace is no longer accessible — clear it and fall through
@@ -130,7 +131,7 @@ function WorkspaceRedirect() {
     if (workspaces.length > 0) {
       const w = workspaces[0]
       setWorkspace({ id: w.id, name: w.name, slug: w.slug, logo_url: w.logo_url })
-      navigate(`/${w.slug}/projects`, { replace: true })
+      navigate("/overview", { replace: true })
     } else {
       navigate("/awaiting-access", { replace: true })
     }
@@ -285,6 +286,18 @@ export function App() {
         }
       >
         <Route index element={<ReportingPage />} />
+      </Route>
+
+      {/* Landing page: overview + PM dashboard */}
+      <Route
+        path="/overview"
+        element={
+          <RequireAuth>
+            <ReportingLayout icon={Home} title="Overview" subtitle="Your day & the agency" />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">Loading…</div>}><OverviewPage /></Suspense>} />
       </Route>
 
       {/* Agency finance: profitability + budget requests */}

@@ -350,6 +350,25 @@ export class IssueModuleService extends MeridianService({
     return rows.map((r) => ({ user_id: r.user_id, project_id: r.project_id, date: r.date, minutes: Number(r.minutes) }))
   }
 
+  /**
+   * Issue counts per (project, status), with how many are overdue (`due_date` before `today`,
+   * YYYY-MM-DD). Callers decide which statuses count as done from the project's status categories.
+   */
+  async countIssuesByStatus(filters: { project_ids: string[]; today: string }): Promise<
+    { project_id: string; status: string; total: number; overdue: number }[]
+  > {
+    if (!filters.project_ids.length) return []
+    const sql = `
+      SELECT project_id, status, COUNT(*)::int AS total,
+             (COUNT(*) FILTER (WHERE due_date IS NOT NULL AND due_date::date < ?::date))::int AS overdue
+      FROM issue
+      WHERE deleted_at IS NULL AND project_id IN (${filters.project_ids.map(() => "?").join(", ")})
+      GROUP BY project_id, status`
+    const orm = this.container.resolve<any>("issueOrm")
+    const rows: any[] = await getContextEm(orm).getConnection().execute(sql, [filters.today, ...filters.project_ids])
+    return rows.map((r) => ({ project_id: r.project_id, status: r.status, total: Number(r.total), overdue: Number(r.overdue) }))
+  }
+
   async listTimeLogsForReporting(filters: {
     user_id?: string | string[]
     workspace_id?: string | string[]

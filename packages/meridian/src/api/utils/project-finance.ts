@@ -2,7 +2,7 @@ import { z } from "zod"
 import { can } from "@meridianjs/auth"
 import { PERMISSIONS, PROJECT_ROLES } from "@meridianjs/types"
 import {
-  costOfLogs, hourlyCostOn, hoursSummary, inPeriod, moneySummary, toYmd,
+  costOfLogs, hourlyCostOn, hoursSummary, inPeriod, lastDayOfMonth, moneySummary, toYmd,
   type CostCalendar, type HoursLog, type HoursProject, type SalaryRow,
 } from "@meridianjs/finance"
 import { allocatedHours, weekStarts } from "@meridianjs/allocation"
@@ -144,6 +144,49 @@ function plannedCost(allocs: any[], period: { from: string | null; to: string | 
   return Math.round(total * 100) / 100
 }
 
+/** Everything `computeProjectFinance` needs for one project. */
+export interface ProjectFinanceData {
+  logs: HoursLog[]
+  limits: { user_id: string; hours: number }[]
+  memberIds: string[]
+  budget: any | null
+  expenses: any[]
+  allocs: any[]
+}
+
+/** Hours (and, when asked, money) for one project and month, from pre-loaded data. */
+export function computeProjectFinance(
+  project: any,
+  month: string,
+  data: ProjectFinanceData,
+  opts: { money: boolean; costLines: boolean },
+  ctx: FinanceContext | null,
+) {
+  const hours = hoursSummary(toHoursProject(project), data.logs, month, data.limits, data.memberIds)
+  const result: Record<string, unknown> = { project_id: project.id, month, hours }
+  if (!opts.money || !ctx) return result
+
+  const periodLogs = data.logs.filter((l) => inPeriod(l.date, hours.period))
+  const byUser = new Map<string, HoursLog[]>()
+  for (const l of periodLogs) byUser.set(l.user_id, [...(byUser.get(l.user_id) ?? []), l])
+  const lines = [...byUser].map(([user_id, ls]) => ({
+    user_id,
+    hours: Math.round(ls.reduce((s, l) => s + l.minutes, 0) / 60 * 100) / 100,
+    cost: costOfLogs(ls.map((l) => ({ minutes: l.minutes, logged_date: l.date })), ctx.histories.get(user_id) ?? [], ctx.cal),
+  }))
+  const expenseTotal = data.expenses.filter((e) => inPeriod(toYmd(e.date), hours.period)).reduce((s, e) => s + e.amount, 0)
+
+  result.budget = data.budget ? toBudgetDto(data.budget) : null
+  result.money = moneySummary(data.budget, {
+    hoursUsed: hours.used,
+    labourCost: lines.reduce((s, l) => s + l.cost, 0),
+    expenses: expenseTotal,
+    plannedCost: plannedCost(data.allocs, hours.period, ctx),
+  })
+  if (opts.costLines) result.cost_lines = lines.sort((a, b) => b.cost - a.cost)
+  return result
+}
+
 /**
  * Hours (and, when asked, money) for one project and month. Money is only computed — never just
  * hidden — when the caller may see it.
@@ -160,36 +203,83 @@ export async function loadProjectFinance(
     finance.listProjectHoursLimits({ project_id: project.id }),
     (scope.resolve("projectMemberModuleService") as any).listProjectMembers(project.id),
   ])
-  const memberIds = (members as { user_id: string }[]).map((m) => m.user_id)
-  const hours = hoursSummary(toHoursProject(project), logs, month, limits, memberIds)
-  const result: Record<string, unknown> = { project_id: project.id, month, hours }
-  if (!opts.money) return result
-
+  const data: ProjectFinanceData = {
+    logs, limits, memberIds: (members as { user_id: string }[]).map((m) => m.user_id), budget: null, expenses: [], allocs: [],
+  }
+  if (!opts.money) return computeProjectFinance(project, month, data, opts, null)
   const ctx = opts.ctx ?? (await loadFinanceContext(scope))
-  const [budget, expenses, allocs] = await Promise.all([
+  ;[data.budget, data.expenses, data.allocs] = await Promise.all([
     finance.getBudget(project.id),
     finance.listProjectExpenses({ project_id: project.id }, { limit: 100000 }),
     (scope.resolve("allocationModuleService") as any).listResourceAllocations({ project_id: project.id }, { limit: 100000 }),
   ])
-  const periodLogs = logs.filter((l) => inPeriod(l.date, hours.period))
-  const byUser = new Map<string, HoursLog[]>()
-  for (const l of periodLogs) byUser.set(l.user_id, [...(byUser.get(l.user_id) ?? []), l])
-  const lines = [...byUser].map(([user_id, ls]) => ({
-    user_id,
-    hours: Math.round(ls.reduce((s, l) => s + l.minutes, 0) / 60 * 100) / 100,
-    cost: costOfLogs(ls.map((l) => ({ minutes: l.minutes, logged_date: l.date })), ctx.histories.get(user_id) ?? [], ctx.cal),
-  }))
-  const expenseTotal = (expenses as any[]).filter((e) => inPeriod(e.date, hours.period)).reduce((s, e) => s + e.amount, 0)
+  return computeProjectFinance(project, month, data, opts, ctx)
+}
 
-  result.budget = budget ? toBudgetDto(budget) : null
-  result.money = moneySummary(budget, {
-    hoursUsed: hours.used,
-    labourCost: lines.reduce((s, l) => s + l.cost, 0),
-    expenses: expenseTotal,
-    plannedCost: plannedCost(allocs, hours.period, ctx),
-  })
-  if (opts.costLines) result.cost_lines = lines.sort((a, b) => b.cost - a.cost)
-  return result
+/**
+ * The same for many projects, bulk-loaded (one SQL aggregate for logs). `money(project)` says
+ * whether money is computed for that project.
+ */
+export async function loadProjectsFinance(
+  scope: any,
+  projects: any[],
+  month: string,
+  money: (project: any) => boolean,
+  ctx: FinanceContext,
+): Promise<Map<string, any>> {
+  const out = new Map<string, any>()
+  if (!projects.length) return out
+  const ids = projects.map((p) => p.id as string)
+  const finance = scope.resolve("financeModuleService") as any
+  const [days, limits, members, budgets, expenses, allocs] = await Promise.all([
+    (scope.resolve("issueModuleService") as any).aggregateTimeLogMinutes({ from: "2000-01-01", to: lastDayOfMonth(ctx.today.slice(0, 7) > month ? ctx.today.slice(0, 7) : month), project_ids: ids }),
+    finance.listProjectHoursLimits({ project_id: { $in: ids } }, { limit: 100000 }),
+    (scope.resolve("projectMemberModuleService") as any).listProjectMembersForProjects(ids),
+    finance.listProjectBudgets({ project_id: { $in: ids } }, { limit: 100000 }),
+    finance.listProjectExpenses({ project_id: { $in: ids } }, { limit: 100000 }),
+    (scope.resolve("allocationModuleService") as any).listResourceAllocations({ project_id: { $in: ids } }, { limit: 100000 }),
+  ])
+  const group = <T,>(rows: T[], key: (r: T) => string) => {
+    const m = new Map<string, T[]>()
+    for (const r of rows) m.set(key(r), [...(m.get(key(r)) ?? []), r])
+    return m
+  }
+  const logsBy = group(days as any[], (d) => d.project_id)
+  const limitsBy = group(limits as any[], (l) => l.project_id)
+  const membersBy = group(members as any[], (m) => m.project_id)
+  const expensesBy = group(expenses as any[], (e) => e.project_id)
+  const allocsBy = group(allocs as any[], (a) => a.project_id)
+  const budgetBy = new Map((budgets as any[]).map((b) => [b.project_id, b]))
+  for (const p of projects) {
+    const showMoney = money(p)
+    out.set(p.id, computeProjectFinance(p, month, {
+      logs: (logsBy.get(p.id) ?? []).map((d: any) => ({ user_id: d.user_id, minutes: d.minutes, date: d.date })),
+      limits: limitsBy.get(p.id) ?? [],
+      memberIds: (membersBy.get(p.id) ?? []).map((m: any) => m.user_id),
+      budget: showMoney ? budgetBy.get(p.id) ?? null : null,
+      expenses: showMoney ? expensesBy.get(p.id) ?? [] : [],
+      allocs: showMoney ? allocsBy.get(p.id) ?? [] : [],
+    }, { money: showMoney, costLines: false }, ctx))
+    // Raw logged hours this month and ever, beside the period-based summary
+    let monthMin = 0, totalMin = 0
+    for (const d of logsBy.get(p.id) ?? []) {
+      totalMin += d.minutes
+      if (d.date.startsWith(month)) monthMin += d.minutes
+    }
+    out.get(p.id).logged = { month: Math.round(monthMin / 60 * 100) / 100, total: Math.round(totalMin / 60 * 100) / 100 }
+  }
+  return out
+}
+
+/** Project ids the caller manages (project field or project-member manager role). */
+export async function managedProjectIds(req: any, projects: any[]): Promise<Set<string>> {
+  const me = req.user?.id
+  const ids = new Set(projects.filter((p) => p.manager_id === me).map((p) => p.id as string))
+  if (!projects.length) return ids
+  const members = await (req.scope.resolve("projectMemberModuleService") as any)
+    .listProjectMembersForProjects(projects.map((p) => p.id))
+  for (const m of members) if (m.user_id === me && m.role === PROJECT_ROLES.MANAGER) ids.add(m.project_id)
+  return ids
 }
 
 export function toBudgetDto(b: any) {
