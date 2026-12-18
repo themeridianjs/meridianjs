@@ -54,6 +54,7 @@ const WorkspaceReportingPage = lazy(() => import("@/pages/WorkspaceReportingPage
 const TimesheetPage = lazy(() => import("@/pages/TimesheetPage").then(m => ({ default: m.TimesheetPage })))
 const ApiTokensPage = lazy(() => import("@/pages/ApiTokensPage").then(m => ({ default: m.ApiTokensPage })))
 const ClientsPage = lazy(() => import("@/pages/ClientsPage").then(m => ({ default: m.ClientsPage })))
+const ResourcePlanningPage = lazy(() => import("@/pages/ResourcePlanningPage").then(m => ({ default: m.ResourcePlanningPage })))
 const TeamDashboardPage = lazy(() => import("@/pages/TeamDashboardPage").then(m => ({ default: m.TeamDashboardPage })))
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -421,6 +422,7 @@ export function App() {
         <Route path="projects/:projectKey/request-access" element={<RequestProjectAccessPage />} />
         <Route path="clients" element={<RequirePermission perm={["client:view", "client:view_all"]}><ClientsPage /></RequirePermission>} />
         <Route path="clients/:clientId" element={<Navigate to="../settings" replace />} />
+        <Route path="resource-planning" element={<RequirePermission perm="resource:view"><ResourcePlanningPage /></RequirePermission>} />
         <Route path="my-tasks" element={<MyTasksPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="reporting" element={<Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">Loading…</div>}><WorkspaceReportingPage /></Suspense>} />

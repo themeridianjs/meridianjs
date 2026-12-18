@@ -8,16 +8,10 @@ import {
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { toast } from "sonner"
 import { X, UserPlus } from "lucide-react"
+import { SearchableSelect } from "@/components/ui/searchable-select"
 
 export function TeamMemberList({
   workspaceId,
@@ -81,24 +75,19 @@ export function TeamMemberList({
       {available.length > 0 && (
         <div className="px-8 py-2.5 flex items-center gap-2 border-t border-border/50">
           <UserPlus className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-          <Select value={addingUserId} onValueChange={setAddingUserId}>
-            <SelectTrigger className="h-7 text-xs flex-1 max-w-[200px]">
-              <SelectValue placeholder="Add member…" />
-            </SelectTrigger>
-            <SelectContent>
-              {available.map((m) => {
-                const u = m.user
-                const first = u?.first_name ?? ""
-                const last = u?.last_name ?? ""
-                const displayName = `${first} ${last}`.trim() || u?.email || "Unknown"
-                return (
-                  <SelectItem key={m.user_id} value={m.user_id}>
-                    {displayName}
-                  </SelectItem>
-                )
-              })}
-            </SelectContent>
-          </Select>
+          <SearchableSelect
+            value={addingUserId}
+            onValueChange={setAddingUserId}
+            placeholder="Add member…"
+            searchPlaceholder="Search by name or email…"
+            emptyText="No people found."
+            className="h-7 text-xs flex-1 max-w-[200px]"
+            options={available.map((m) => {
+              const u = m.user
+              const name = `${u?.first_name ?? ""} ${u?.last_name ?? ""}`.trim() || u?.email || "Unknown"
+              return { value: m.user_id, label: name, keywords: u?.email ?? "" }
+            })}
+          />
           {addingUserId && (
             <Button
               size="sm"

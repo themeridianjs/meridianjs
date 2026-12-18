@@ -44,7 +44,8 @@
     "zod": "^3.24.0",
     "@meridianjs/client": "^1.0.0",
     "@meridianjs/finance": "^1.0.0",
-    "@meridianjs/attendance": "^1.0.0"
+    "@meridianjs/attendance": "^1.0.0",
+    "@meridianjs/allocation": "^1.0.0"
   },
   "devDependencies": {
     "@types/multer": "^1.4.12",

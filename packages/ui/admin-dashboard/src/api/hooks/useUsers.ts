@@ -167,7 +167,7 @@ export function useUserMap(options?: { enabled?: boolean }) {
           const last = u.last_name ?? ""
           const name = `${first} ${last}`.trim() || u.email
           const initials = (first[0] ?? last[0] ?? u.email?.[0] ?? "U").toUpperCase()
-          return [u.id, { name, initials }]
+          return [u.id, { name, initials, email: u.email ?? "" }]
         })
       ),
     staleTime: 1000 * 60 * 5,

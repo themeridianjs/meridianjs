@@ -8,13 +8,6 @@ import {
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Skeleton } from "@/components/ui/skeleton"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
 import { useWorkspaces } from "@/api/hooks/useWorkspaces"
 import { useProjectAccess } from "@/api/hooks/useProjectAccess"
@@ -23,6 +16,7 @@ import { toast } from "sonner"
 import { AlertTriangle, ArrowRightLeft, Users2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useWorkspaceLabel } from "@/api/hooks/useAppConfig"
+import { SearchableSelect } from "@/components/ui/searchable-select"
 
 interface TransferProjectDialogProps {
   open: boolean
@@ -122,18 +116,14 @@ export function TransferProjectDialog({
               ) : targetWorkspaces.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No other {label.lowerMany} available.</p>
               ) : (
-                <Select value={targetWorkspaceId} onValueChange={setTargetWorkspaceId}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder={`Select a ${label.lower}…`} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {targetWorkspaces.map((w) => (
-                      <SelectItem key={w.id} value={w.id}>
-                        {w.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <SearchableSelect
+                  value={targetWorkspaceId}
+                  onValueChange={setTargetWorkspaceId}
+                  placeholder={`Select a ${label.lower}…`}
+                  searchPlaceholder={`Search ${label.lowerMany}…`}
+                  emptyText={`No ${label.lowerMany} found.`}
+                  options={targetWorkspaces.map((w) => ({ value: w.id, label: w.name }))}
+                />
               )}
             </div>
 

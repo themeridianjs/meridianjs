@@ -32,6 +32,8 @@ function useBreadcrumb() {
     return { icon: LayoutDashboard, label: "Projects" }
   if (path.endsWith("/clients"))
     return { icon: Building2, label: `All ${label.lowerMany}` }
+  if (path.endsWith("/resource-planning"))
+    return { icon: CalendarRange, label: "Resource Planning" }
   if (path.endsWith("/my-tasks"))
     return { icon: CheckSquare, label: "Tickets & Tasks" }
   if (path.endsWith("/reporting"))

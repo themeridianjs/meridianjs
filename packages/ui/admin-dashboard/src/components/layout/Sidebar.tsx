@@ -13,11 +13,12 @@ import {
   Lock,
   Clock,
   KeyRound,
+  CalendarRange,
 } from "lucide-react"
 import { toast } from "sonner"
 import { useProjects } from "@/api/hooks/useProjects"
 import { useWorkspaces, useSearchWorkspaces, useRequestWorkspaceAccess, useWorkspaceAccessRequests } from "@/api/hooks/useWorkspaces"
-import { useAuth } from "@/stores/auth"
+import { useAuth, usePermission } from "@/stores/auth"
 import { useCommandPalette } from "@/stores/command-palette"
 import { useWorkspaceLabel } from "@/api/hooks/useAppConfig"
 import { useUnreadCount } from "@/api/hooks/useNotifications"
@@ -424,6 +425,7 @@ export function AppSidebar({ ...props }: SidebarProps) {
   const isSettingsActive = location.pathname.includes("/settings")
   const isWorkspaceReportingActive = location.pathname === `/${ws}/reporting`
   const label = useWorkspaceLabel()
+  const canPlan = usePermission("resource:view")
 
   return (
     <SidebarRoot collapsible="offcanvas" {...props}>
@@ -452,6 +454,7 @@ export function AppSidebar({ ...props }: SidebarProps) {
               {renderNav([
                 { to: `/${ws}/projects`, label: "Projects", icon: Layers, active: isProjectsActive, badge: projectPendingCount, end: true },
                 { to: `/${ws}/my-tasks`, label: "Tickets & Tasks", icon: CheckSquare, active: isMyTasksActive },
+                { to: `/${ws}/resource-planning`, label: "Resource Planning", icon: CalendarRange, active: location.pathname === `/${ws}/resource-planning`, show: canPlan },
                 { to: `/${ws}/reporting`, label: "Reports & JSR", icon: BarChart2, active: isWorkspaceReportingActive },
               ])}
             </SidebarMenu>

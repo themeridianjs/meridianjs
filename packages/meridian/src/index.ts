@@ -47,6 +47,7 @@ const CORE_MODULES = [
   "@meridianjs/client",
   "@meridianjs/finance",
   "@meridianjs/attendance",
+  "@meridianjs/allocation",
 ]
 
 class ConsoleEmailService {

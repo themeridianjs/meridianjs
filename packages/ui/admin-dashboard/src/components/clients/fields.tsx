@@ -4,6 +4,7 @@ import type { ProjectCommercials, ProjectType } from "@/api/hooks/useClients"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { SearchableSelect } from "@/components/ui/searchable-select"
 
 const NONE = "__none" // Radix Select can't use "" as a value
 
@@ -40,15 +41,14 @@ export function MemberSelect({ value, onChange, placeholder = "Select person" }:
   const { data: userMap } = useUserMap()
   const people = [...(userMap ?? new Map()).entries()].sort((a, b) => a[1].name.localeCompare(b[1].name))
   return (
-    <Select value={value || NONE} onValueChange={(v) => onChange(v === NONE ? null : v)}>
-      <SelectTrigger className="h-9 text-sm"><SelectValue placeholder={placeholder} /></SelectTrigger>
-      <SelectContent>
-        <SelectItem value={NONE} className="text-sm text-muted-foreground">None</SelectItem>
-        {people.map(([id, u]) => (
-          <SelectItem key={id} value={id} className="text-sm">{u.name}</SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <SearchableSelect
+      value={value || NONE}
+      onValueChange={(v) => onChange(v === NONE ? null : v)}
+      placeholder={placeholder}
+      searchPlaceholder="Search by name or email…"
+      emptyText="No people found."
+      options={[{ value: NONE, label: "None" }, ...people.map(([id, u]) => ({ value: id, label: u.name, keywords: u.email }))]}
+    />
   )
 }
 

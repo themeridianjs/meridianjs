@@ -19,6 +19,7 @@ export interface PersonProfile {
   email: string
   avatar_url: string | null
   designation: string | null
+  department: string | null
   app_role: string | null
   is_active: boolean
 }
@@ -55,10 +56,10 @@ function useInvalidateAttendance() {
   }
 }
 
-export function useUpdateDesignation(userId: string) {
+export function useUpdateProfileField(userId: string, field: "designation" | "department") {
   const invalidate = useInvalidateAttendance()
   return useMutation({
-    mutationFn: (designation: string | null) => api.put(`/admin/users/${userId}/profile`, { designation }),
+    mutationFn: (value: string | null) => api.put(`/admin/users/${userId}/profile`, { [field]: value }),
     onSuccess: invalidate,
   })
 }
