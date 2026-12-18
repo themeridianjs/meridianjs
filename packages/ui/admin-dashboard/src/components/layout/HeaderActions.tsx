@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom"
-import { BarChart2, Bell, Building2, Settings, Users, Wallet, type LucideIcon } from "lucide-react"
+import { BarChart2, Bell, Building2, IndianRupee, Settings, Users, Wallet, type LucideIcon } from "lucide-react"
 import { ThemeToggle } from "@/components/theme/ThemeToggle"
 import { GlobalTimer } from "@/components/layout/GlobalTimer"
 import { HeaderAttendance } from "@/components/people/Attendance"
@@ -55,6 +55,7 @@ export function HeaderActions() {
   const canSeeClients = usePermission("client:view", "client:view_all")
   const canSeeTeam = usePermission("workspace:admin")
   const canSeeSalaries = usePermission("finance:view_salary")
+  const canSeeFinance = usePermission("finance:view_all", "finance:view_project_totals", "finance:view_salary", "finance:manage")
   const canOpenSettings = usePermission("org:settings", "role:assign", "finance:view_salary")
   // Agency icons are desktop-only for now; there is no mobile entry yet.
   const agency = "hidden md:inline-flex"
@@ -67,6 +68,7 @@ export function HeaderActions() {
       )}
       {canSeeTeam && <NavIcon to="/team" label="Teams" icon={Users} className={agency} />}
       {canSeeTeam && <NavIcon to="/reporting" label="Agency reports" icon={BarChart2} className={agency} />}
+      {canSeeFinance && <NavIcon to="/finance" label="Finance" icon={IndianRupee} className={agency} />}
       {canSeeSalaries && <NavIcon to="/settings/salaries" label="Salaries & cost" icon={Wallet} className={agency} />}
       <span className="hidden md:flex"><ThemeToggle /></span>
       <NavIcon to="/notifications" label="All notifications" icon={Bell} badge={unreadCount} />

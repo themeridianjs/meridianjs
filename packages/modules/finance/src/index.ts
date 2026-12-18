@@ -13,3 +13,4 @@ export default Module("financeModuleService", {
 export { FinanceModuleService }
 export * from "./cost.js"
 export * from "./project-finance.js"
+export * from "./profitability.js"

@@ -1,4 +1,4 @@
-import { MeridianService } from "@meridianjs/framework-utils"
+import { MeridianService, getContextEm } from "@meridianjs/framework-utils"
 import type { MeridianContainer } from "@meridianjs/types"
 import { aggregateTimeLogs, type TimeLogUserGroup, type TimeLogProjectGroup } from "./reporting.js"
 import IssueModel from "./models/issue.js"
@@ -321,6 +321,35 @@ export class IssueModuleService extends MeridianService({
    * `by_project` keeps a `project_id: null` bucket so that the sum of
    * `by_project[].total_minutes` always equals `total_minutes`.
    */
+  /**
+   * Logged minutes grouped by (user, project, day) for `from`..`to` (YYYY-MM-DD, inclusive), done in
+   * SQL so roll-ups don't load every log. Projects come from the (non-deleted) issue, like the
+   * reporting filter; days are bucketed in the server's time zone to match `toYmd`.
+   */
+  async aggregateTimeLogMinutes(filters: { from: string; to: string; project_ids?: string[] }): Promise<
+    { user_id: string; project_id: string; date: string; minutes: number }[]
+  > {
+    if (filters.project_ids && !filters.project_ids.length) return []
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
+    const params: unknown[] = [tz, filters.from, filters.to]
+    let projectFilter = ""
+    if (filters.project_ids) {
+      projectFilter = ` AND i.project_id IN (${filters.project_ids.map(() => "?").join(", ")})`
+      params.push(...filters.project_ids)
+    }
+    const sql = `
+      SELECT t.user_id, i.project_id, to_char(d.day, 'YYYY-MM-DD') AS date, SUM(t.duration_minutes)::int AS minutes
+      FROM time_log t
+      JOIN issue i ON i.id::text = t.issue_id AND i.deleted_at IS NULL
+      CROSS JOIN LATERAL (SELECT (COALESCE(t.logged_date, t.started_at) AT TIME ZONE ?)::date AS day) d
+      WHERE t.deleted_at IS NULL AND t.duration_minutes > 0
+        AND d.day BETWEEN ?::date AND ?::date${projectFilter}
+      GROUP BY t.user_id, i.project_id, d.day`
+    const orm = this.container.resolve<any>("issueOrm")
+    const rows: any[] = await getContextEm(orm).getConnection().execute(sql, params)
+    return rows.map((r) => ({ user_id: r.user_id, project_id: r.project_id, date: r.date, minutes: Number(r.minutes) }))
+  }
+
   async listTimeLogsForReporting(filters: {
     user_id?: string | string[]
     workspace_id?: string | string[]

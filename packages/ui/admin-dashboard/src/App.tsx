@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes, useNavigate, useParams, useLocation } from "react-router-dom"
 import { useEffect, useRef, lazy, Suspense, type ReactNode } from "react"
+import { IndianRupee } from "lucide-react"
 import Logo from "@/components/Logo"
 import { useQueryClient } from "@tanstack/react-query"
 import { useAuth, usePermission } from "@/stores/auth"
@@ -49,7 +50,7 @@ const ProfilePage = lazy(() => import("@/pages/ProfilePage").then(m => ({ defaul
 
 const ProjectTimelinePage = lazy(() => import("@/pages/ProjectTimelinePage").then(m => ({ default: m.ProjectTimelinePage })))
 const ProjectFinancePage = lazy(() => import("@/pages/ProjectFinancePage").then(m => ({ default: m.ProjectFinancePage })))
-const BudgetRequestsPage = lazy(() => import("@/pages/BudgetRequestsPage").then(m => ({ default: m.BudgetRequestsPage })))
+const FinancePage = lazy(() => import("@/pages/FinancePage").then(m => ({ default: m.FinancePage })))
 const ProjectHealthPage = lazy(() => import("@/pages/ProjectHealthPage").then(m => ({ default: m.ProjectHealthPage })))
 const HealthReportDetailPage = lazy(() => import("@/pages/HealthReportDetailPage").then(m => ({ default: m.HealthReportDetailPage })))
 const WorkspaceReportingPage = lazy(() => import("@/pages/WorkspaceReportingPage").then(m => ({ default: m.WorkspaceReportingPage })))
@@ -76,7 +77,7 @@ function SettingsIndexRedirect() {
   const canOrg = usePermission("org:settings")
   const canRoles = usePermission("role:assign")
   const canSalaries = usePermission("finance:view_salary")
-  return <Navigate to={canOrg ? "organization" : canRoles ? "roles" : canSalaries ? "salaries" : "budget-requests"} replace />
+  return <Navigate to={canOrg ? "organization" : canRoles ? "roles" : canSalaries ? "salaries" : "/finance?tab=requests"} replace />
 }
 
 function RequirePermission({ perm, children }: { perm: string | string[]; children: ReactNode }) {
@@ -286,6 +287,20 @@ export function App() {
         <Route index element={<ReportingPage />} />
       </Route>
 
+      {/* Agency finance: profitability + budget requests */}
+      <Route
+        path="/finance"
+        element={
+          <RequireAuth>
+            <RequirePermission perm={["finance:view_all", "finance:view_project_totals", "finance:view_salary", "finance:manage"]}>
+              <ReportingLayout icon={IndianRupee} title="Finance" subtitle="Profitability & budgets" />
+            </RequirePermission>
+          </RequireAuth>
+        }
+      >
+        <Route index element={<Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">Loading…</div>}><FinancePage /></Suspense>} />
+      </Route>
+
       {/* Team Dashboard — admin/privileged only */}
       <Route
         path="/team"
@@ -315,7 +330,7 @@ export function App() {
         <Route path="organization" element={<RequirePermission perm="org:settings"><OrgSettingsPage /></RequirePermission>} />
         <Route path="roles" element={<RequirePermission perm="role:assign"><RolesPage /></RequirePermission>} />
         <Route path="salaries" element={<RequirePermission perm="finance:view_salary"><SalariesPage /></RequirePermission>} />
-        <Route path="budget-requests" element={<RequirePermission perm="finance:manage"><Suspense fallback={null}><BudgetRequestsPage /></Suspense></RequirePermission>} />
+        <Route path="budget-requests" element={<Navigate to="/finance?tab=requests" replace />} />
         <Route path="reports" element={<RequireSuperAdmin><OrgReportsPage /></RequireSuperAdmin>} />
       </Route>
       <Route path="/org/*" element={<Navigate to="/settings" replace />} />
