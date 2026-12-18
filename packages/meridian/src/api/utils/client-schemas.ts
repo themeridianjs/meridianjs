@@ -40,8 +40,7 @@ export const contactSchema = z.object({
   receives_reports: z.boolean().optional(),
 })
 
-/** First error message of a failed parse, for a 400 response. */
-export function zodMessage(err: z.ZodError): string {
-  const i = err.issues[0]
-  return i ? `${i.path.join(".") || "body"}: ${i.message}` : "Invalid request"
+/** All issues of a failed parse joined into one message, for a 400 response. */
+export function zodMessage(error: z.ZodError): string {
+  return error.issues.map((i) => (i.path.length ? `${i.path.join(".")}: ${i.message}` : i.message)).join("; ") || "Invalid request"
 }

@@ -1,7 +1,8 @@
 import type { Response, NextFunction } from "express"
 import { requirePermission } from "@meridianjs/auth"
 import { PERMISSIONS } from "@meridianjs/types"
-import { allocationSchema, requireAllocatableProject, toAllocationDto, zodMessage } from "../../../utils/resource-planning.js"
+import { allocationSchema, requireAllocatableProject, toAllocationDto } from "../../../utils/resource-planning.js"
+import { zodMessage } from "../../../utils/client-schemas.js"
 
 /** POST /admin/resource-planning/allocations — book a person on a project (hours per week) for a period. */
 export const POST = async (req: any, res: Response, next: NextFunction) => {

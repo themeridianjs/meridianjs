@@ -2,7 +2,7 @@ import type { Response, NextFunction } from "express"
 import { can } from "@meridianjs/auth"
 import { PERMISSIONS } from "@meridianjs/types"
 import { expenseSchema, requireProjectFinance, toExpenseDto } from "../../../../utils/project-finance.js"
-import { zodMessage } from "../../../../utils/resource-planning.js"
+import { zodMessage } from "../../../../utils/client-schemas.js"
 
 /** GET /admin/projects/:id/expenses — finance viewers of the project, newest first. */
 export const GET = async (req: any, res: Response, next: NextFunction) => {

@@ -2,8 +2,9 @@ import type { Response, NextFunction } from "express"
 import { requirePermission } from "@meridianjs/auth"
 import { PERMISSIONS } from "@meridianjs/types"
 import {
-  allocationFields, allocationSchema, requireAllocatableProject, toAllocationDto, zodMessage,
+  allocationFields, allocationSchema, requireAllocatableProject, toAllocationDto,
 } from "../../../../utils/resource-planning.js"
+import { zodMessage } from "../../../../utils/client-schemas.js"
 
 /** Loads the allocation and checks the caller may change it (manager of its project or admin). */
 async function loadEditable(req: any, res: Response): Promise<any | null> {

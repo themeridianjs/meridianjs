@@ -4,7 +4,8 @@ import { requirePermission } from "@meridianjs/auth"
 import { PERMISSIONS } from "@meridianjs/types"
 import { addDays, mondayOf, weekStarts } from "@meridianjs/allocation"
 import { attendanceContext } from "../../../utils/attendance.js"
-import { allocatableProjectIds, peopleLoad, toAllocationDto, visibleProjectIds, zodMessage } from "../../../utils/resource-planning.js"
+import { allocatableProjectIds, peopleLoad, toAllocationDto, visibleProjectIds } from "../../../utils/resource-planning.js"
+import { zodMessage } from "../../../utils/client-schemas.js"
 
 const MAX_WEEKS = 26
 const DEFAULT_WEEKS = 8

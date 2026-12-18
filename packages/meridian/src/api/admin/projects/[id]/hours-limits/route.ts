@@ -2,7 +2,7 @@ import type { Response, NextFunction } from "express"
 import { can } from "@meridianjs/auth"
 import { PERMISSIONS } from "@meridianjs/types"
 import { hoursLimitsSchema, requireProjectFinance } from "../../../../utils/project-finance.js"
-import { zodMessage } from "../../../../utils/resource-planning.js"
+import { zodMessage } from "../../../../utils/client-schemas.js"
 
 const toDto = (l: any) => ({ user_id: l.user_id, hours: l.hours })
 

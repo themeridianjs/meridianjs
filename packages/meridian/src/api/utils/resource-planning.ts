@@ -1,8 +1,9 @@
 import { z } from "zod"
 import { can } from "@meridianjs/auth"
-import { PERMISSIONS, PROJECT_ROLES } from "@meridianjs/types"
+import { PERMISSIONS } from "@meridianjs/types"
 import { addDays, allocatedHours, weekCapacity } from "@meridianjs/allocation"
-import { isGlobalAdmin } from "./project-access.js"
+import { accessibleProjectIds, isGlobalAdmin } from "./project-access.js"
+import { managedProjectIds } from "./project-finance.js"
 
 const DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
 
@@ -22,22 +23,15 @@ export const allocationSchema = allocationFields.refine((d) => d.end_date >= d.s
 
 /** Project ids the caller may see allocations on; null = all (org-wide admins). */
 export async function visibleProjectIds(req: any): Promise<Set<string> | null> {
-  if (isGlobalAdmin(req)) return null
-  const teamIds = await (req.scope.resolve("teamMemberModuleService") as any).getUserTeamIds(req.user?.id)
-  const ids = await (req.scope.resolve("projectMemberModuleService") as any).getAccessibleProjectIds(req.user?.id, teamIds)
-  return new Set(ids as string[])
+  const ids = await accessibleProjectIds(req)
+  return ids && new Set(ids)
 }
 
 /** Of `projects`, the ids the caller may allocate on: org-wide admins, or the project's manager. */
 export async function allocatableProjectIds(req: any, projects: { id: string; manager_id?: string | null }[]): Promise<Set<string>> {
   if (!can(req, PERMISSIONS.RESOURCE_ALLOCATE) || !projects.length) return new Set()
   if (isGlobalAdmin(req)) return new Set(projects.map((p) => p.id))
-  const me = req.user?.id
-  const ids = new Set(projects.filter((p) => p.manager_id === me).map((p) => p.id))
-  const members = await (req.scope.resolve("projectMemberModuleService") as any)
-    .listProjectMembersForProjects(projects.map((p) => p.id))
-  for (const m of members) if (m.user_id === me && m.role === PROJECT_ROLES.MANAGER) ids.add(m.project_id)
-  return ids
+  return managedProjectIds(req, projects)
 }
 
 /** Loads the project and checks the caller may allocate on it; sends 404/403 and returns null otherwise. */
@@ -64,10 +58,6 @@ export function toAllocationDto(a: any) {
     hours_per_week: a.hours_per_week,
     note: a.note ?? null,
   }
-}
-
-export function zodMessage(error: z.ZodError): string {
-  return error.issues.map((i) => (i.path.length ? `${i.path.join(".")}: ${i.message}` : i.message)).join("; ")
 }
 
 export interface WeekLoad { week: string; capacity: number; allocated: number; load_pct: number | null }

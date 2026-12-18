@@ -9,7 +9,7 @@ export { createIssueWorkflow } from "./workflows/create-issue.js"
 export type { CreateIssueInput } from "./workflows/create-issue.js"
 export { updateIssueStatusWorkflow } from "./workflows/update-issue-status.js"
 export { assignIssueWorkflow } from "./workflows/assign-issue.js"
-export { hasProjectAccess, isGlobalAdmin } from "./api/utils/project-access.js"
+export { hasProjectAccess, isGlobalAdmin, accessibleProjectIds } from "./api/utils/project-access.js"
 export { getAccessibleWorkspaceIds } from "./api/utils/workspace-access.js"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))

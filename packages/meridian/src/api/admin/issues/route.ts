@@ -1,7 +1,7 @@
 import type { Response, NextFunction } from "express"
 import { requirePermission } from "@meridianjs/auth"
 import { createIssueWorkflow } from "../../../workflows/create-issue.js"
-import { hasProjectAccess, isGlobalAdmin } from "../../utils/project-access.js"
+import { accessibleProjectIds as visibleProjects, hasProjectAccess, isGlobalAdmin } from "../../utils/project-access.js"
 import { getAccessibleWorkspaceIds } from "../../utils/workspace-access.js"
 import { EVENTS } from "@meridianjs/types"
 
@@ -57,7 +57,6 @@ export const GET = async (req: any, res: Response) => {
   } else {
     // No project scope — restrict to projects the caller can access
     const projectService = req.scope.resolve("projectModuleService") as any
-    const userId: string = req.user?.id
     const isPrivileged = isGlobalAdmin(req)
 
     let accessibleProjectIds: string[]
@@ -76,10 +75,7 @@ export const GET = async (req: any, res: Response) => {
       )
       accessibleProjectIds = (projects as any[]).map((p: any) => p.id)
     } else {
-      const teamMemberService = req.scope.resolve("teamMemberModuleService") as any
-      const projectMemberService = req.scope.resolve("projectMemberModuleService") as any
-      const userTeamIds = await teamMemberService.getUserTeamIds(userId)
-      accessibleProjectIds = await projectMemberService.getAccessibleProjectIds(userId, userTeamIds)
+      accessibleProjectIds = (await visibleProjects(req)) ?? []
     }
 
     if (accessibleProjectIds.length === 0) {

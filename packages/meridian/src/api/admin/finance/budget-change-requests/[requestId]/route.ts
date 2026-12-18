@@ -4,7 +4,7 @@ import { requirePermission } from "@meridianjs/auth"
 import { PERMISSIONS } from "@meridianjs/types"
 import { sseManager } from "@meridianjs/framework"
 import { toChangeRequestDto } from "../../../../utils/project-finance.js"
-import { zodMessage } from "../../../../utils/resource-planning.js"
+import { zodMessage } from "../../../../utils/client-schemas.js"
 
 const decisionSchema = z.object({
   decision: z.enum(["approved", "rejected"]),

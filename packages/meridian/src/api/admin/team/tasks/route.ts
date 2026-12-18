@@ -1,6 +1,6 @@
 import type { Response } from "express"
 import { getAccessibleWorkspaceIds } from "../../../utils/workspace-access.js"
-import { isGlobalAdmin } from "../../../utils/project-access.js"
+import { accessibleProjectIds, isGlobalAdmin } from "../../../utils/project-access.js"
 
 export const GET = async (req: any, res: Response) => {
   // ── Auth: require privileged caller ──
@@ -93,11 +93,7 @@ export const GET = async (req: any, res: Response) => {
     // Global admins can see all projects
     viewerAccessibleProjectIds = new Set(issues.map((i: any) => i.project_id))
   } else {
-    const teamMemberService = req.scope.resolve("teamMemberModuleService") as any
-    const projectMemberService = req.scope.resolve("projectMemberModuleService") as any
-    const viewerTeamIds = await teamMemberService.getUserTeamIds(viewerId)
-    const accessible = await projectMemberService.getAccessibleProjectIds(viewerId, viewerTeamIds)
-    viewerAccessibleProjectIds = new Set(accessible)
+    viewerAccessibleProjectIds = new Set((await accessibleProjectIds(req)) ?? [])
   }
 
   // ── Enrich with project + status data ──

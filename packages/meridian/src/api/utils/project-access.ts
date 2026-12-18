@@ -74,3 +74,27 @@ export async function requireProjectManage(req: any, res: import("express").Resp
   }
   return r.project
 }
+
+/**
+ * Project ids the caller may read, by the same rules as hasProjectAccess; null = all (global admins).
+ * Workspace admins see every project of their workspaces; others their member/team projects,
+ * limited to workspaces they still belong to.
+ */
+export async function accessibleProjectIds(req: any): Promise<string[] | null> {
+  if (isGlobalAdmin(req)) return null
+  const userId = req.user?.id
+  const memberships = await (req.scope.resolve("workspaceMemberModuleService") as any)
+    .listWorkspaceMembers({ user_id: userId }, { limit: Number.MAX_SAFE_INTEGER })
+  if (!memberships.length) return []
+  const wsIds = memberships.map((m: any) => m.workspace_id as string)
+  const adminWsIds = memberships.filter((m: any) => m.role === ROLES.ADMIN).map((m: any) => m.workspace_id as string)
+  const teamIds = await (req.scope.resolve("teamMemberModuleService") as any).getUserTeamIds(userId)
+  const direct: string[] = await (req.scope.resolve("projectMemberModuleService") as any).getAccessibleProjectIds(userId, teamIds)
+  const or: any[] = []
+  if (direct.length) or.push({ id: { $in: direct } })
+  if (adminWsIds.length) or.push({ workspace_id: { $in: adminWsIds } })
+  if (!or.length) return []
+  const projects = await (req.scope.resolve("projectModuleService") as any)
+    .listProjects({ workspace_id: { $in: wsIds }, $or: or }, { limit: Number.MAX_SAFE_INTEGER })
+  return projects.map((p: any) => p.id as string)
+}

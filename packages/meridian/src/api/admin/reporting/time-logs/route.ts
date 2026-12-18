@@ -1,11 +1,9 @@
 import type { Response } from "express"
 import type { IssueModuleService } from "@meridianjs/issue"
 import type { WorkspaceMemberModuleService } from "@meridianjs/workspace-member"
-import type { TeamMemberModuleService } from "@meridianjs/team-member"
-import type { ProjectMemberModuleService } from "@meridianjs/project-member"
 import { getAccessibleWorkspaceIds } from "../../../utils/workspace-access.js"
 import { ROLES } from "@meridianjs/types"
-import { isGlobalAdmin } from "../../../utils/project-access.js"
+import { accessibleProjectIds, isGlobalAdmin } from "../../../utils/project-access.js"
 
 async function enrichWithProjects(
   result: { time_logs: any[]; by_project?: any[]; [k: string]: any },
@@ -112,11 +110,7 @@ export const GET = async (req: any, res: Response) => {
   if (!isPrivileged) {
     const userId = req.user?.id
     const workspaceMemberService = req.scope.resolve("workspaceMemberModuleService") as WorkspaceMemberModuleService
-    const teamMemberService = req.scope.resolve("teamMemberModuleService") as TeamMemberModuleService
-    const projectMemberService = req.scope.resolve("projectMemberModuleService") as ProjectMemberModuleService
-
-    const userTeamIds = await teamMemberService.getUserTeamIds(userId)
-    const allAccessibleProjectIds = await projectMemberService.getAccessibleProjectIds(userId, userTeamIds)
+    const allAccessibleProjectIds = (await accessibleProjectIds(req)) ?? []
 
     if (wsIds.length > 0) {
       // Batch-check membership for all requested workspaces in one query
