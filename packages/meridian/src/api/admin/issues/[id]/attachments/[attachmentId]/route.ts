@@ -1,17 +1,17 @@
-import type { Response } from "express"
+import type { Response, NextFunction } from "express"
 import { requirePermission } from "@meridianjs/auth"
 import { assertIssueAccess } from "../../../../../utils/issue-access.js"
 import { isGlobalAdmin } from "../../../../../utils/project-access.js"
 import { managesProject } from "../../../../../utils/project-finance.js"
 import { deleteUpload } from "../../../../../../utils/upload.js"
 
-export const DELETE = async (req: any, res: Response) => {
+export const DELETE = async (req: any, res: Response, next: NextFunction) => {
   requirePermission("issue:update")(req, res, async () => {
+    try {
     const issue = await assertIssueAccess(req, res)
     if (!issue) return
     const issueService = req.scope.resolve("issueModuleService") as any
-    const repo = req.scope.resolve("attachmentRepository") as any
-    const attachment = await repo.findOne({ id: req.params.attachmentId })
+    const attachment = await issueService.retrieveAttachment(req.params.attachmentId).catch(() => null)
     if (!attachment) {
       res.status(404).json({ error: { message: "Attachment not found" } })
       return
@@ -37,5 +37,8 @@ export const DELETE = async (req: any, res: Response) => {
     await issueService.deleteAttachment(req.params.attachmentId)
     await deleteUpload(req, attachment.url) // local (path-guarded) or S3
     res.json({ attachment })
+    } catch (err) {
+      next(err)
+    }
   })
 }

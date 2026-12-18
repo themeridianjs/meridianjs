@@ -1,13 +1,13 @@
-import type { Response } from "express"
+import type { Response, NextFunction } from "express"
 import { requirePermission } from "@meridianjs/auth"
 import { hasProjectAccess } from "../../../utils/project-access.js"
 
-export const PUT = async (req: any, res: Response) => {
+export const PUT = async (req: any, res: Response, next: NextFunction) => {
   requirePermission("project:update")(req, res, async () => {
+  try {
     const { name, description } = req.body
   const issueService = req.scope.resolve("issueModuleService") as any
-  const taskListRepo = req.scope.resolve("taskListRepository") as any
-  const taskList = await taskListRepo.findOne({ id: req.params.id })
+  const taskList = await issueService.retrieveTaskList(req.params.id).catch(() => null)
   if (!taskList) { res.status(404).json({ error: { message: "Task list not found" } }); return }
   const projectService = req.scope.resolve("projectModuleService") as any
   const project = await projectService.retrieveProject(taskList.project_id).catch(() => null)
@@ -18,14 +18,15 @@ export const PUT = async (req: any, res: Response) => {
   }
   const updated = await issueService.updateTaskList(req.params.id, { name, description })
     res.json({ task_list: updated })
+  } catch (err) { next(err) }
   })
 }
 
-export const DELETE = async (req: any, res: Response) => {
+export const DELETE = async (req: any, res: Response, next: NextFunction) => {
   requirePermission("project:update")(req, res, async () => {
+  try {
     const issueService = req.scope.resolve("issueModuleService") as any
-  const taskListRepo = req.scope.resolve("taskListRepository") as any
-  const taskList = await taskListRepo.findOne({ id: req.params.id })
+  const taskList = await issueService.retrieveTaskList(req.params.id).catch(() => null)
   if (!taskList) { res.status(404).json({ error: { message: "Task list not found" } }); return }
   const projectService = req.scope.resolve("projectModuleService") as any
   const project = await projectService.retrieveProject(taskList.project_id).catch(() => null)
@@ -36,5 +37,6 @@ export const DELETE = async (req: any, res: Response) => {
   }
     await issueService.deleteTaskList(req.params.id)
     res.status(204).end()
+  } catch (err) { next(err) }
   })
 }
