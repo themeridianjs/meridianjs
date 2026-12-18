@@ -1,5 +1,5 @@
 import { useLocation, useParams } from "react-router-dom"
-import { Bell, Layers, GitBranch, LayoutDashboard, Settings, Zap, CalendarRange, Lock, BarChart2, Activity, Building2, CheckSquare } from "lucide-react"
+import { Bell, Layers, GitBranch, LayoutDashboard, Settings, Zap, CalendarRange, Lock, BarChart2, Activity, Building2, CheckSquare, IndianRupee } from "lucide-react"
 import { useWorkspaceLabel } from "@/api/hooks/useAppConfig"
 import { HeaderActions } from "@/components/layout/HeaderActions"
 import { Separator } from "@/components/ui/separator"
@@ -26,6 +26,8 @@ function useBreadcrumb() {
     return { icon: Lock, label: project ? `${project.name} / Access` : "Access" }
   if (path.includes("/reports"))
     return { icon: BarChart2, label: project ? `${project.name} / Reports` : "Reports" }
+  if (path.endsWith("/finance") && project)
+    return { icon: IndianRupee, label: `${project.name} / Finance` }
   if (path.includes("/activity"))
     return { icon: Activity, label: project ? `${project.name} / Activity` : "Activity" }
   if (path.endsWith("/projects"))

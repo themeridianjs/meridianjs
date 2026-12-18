@@ -1,7 +1,7 @@
 import { createDefaultLoader } from "@meridianjs/framework-utils"
-import EmployeeCostModel from "../models/employee-cost.js"
+import { FINANCE_MODELS } from "../models/index.js"
 
 export default createDefaultLoader({
-  models: [EmployeeCostModel],
+  models: FINANCE_MODELS,
   ormKey: "financeOrm",
 })

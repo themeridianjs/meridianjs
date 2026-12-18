@@ -1,11 +1,19 @@
 import { MeridianService } from "@meridianjs/framework-utils"
 import type { MeridianContainer } from "@meridianjs/types"
-import EmployeeCostModel from "./models/employee-cost.js"
+import {
+  EmployeeCostModel, ProjectBudgetModel, ProjectExpenseModel,
+  BudgetChangeRequestModel, ProjectHoursLimitModel, FinanceAlertLogModel,
+} from "./models/index.js"
 import { toYmd, type SalaryRow } from "./cost.js"
 
-// Auto-generated CRUD: listEmployeeCosts, createEmployeeCost, updateEmployeeCost, deleteEmployeeCost, ...
+// Auto-generated CRUD per key (listProjectBudgets, createProjectExpense, ...): listEmployeeCosts, createEmployeeCost, updateEmployeeCost, deleteEmployeeCost, ...
 export class FinanceModuleService extends MeridianService({
   EmployeeCost: EmployeeCostModel,
+  ProjectBudget: ProjectBudgetModel,
+  ProjectExpense: ProjectExpenseModel,
+  BudgetChangeRequest: BudgetChangeRequestModel,
+  ProjectHoursLimit: ProjectHoursLimitModel,
+  FinanceAlertLog: FinanceAlertLogModel,
 }) {
   private readonly container: MeridianContainer
 
@@ -42,5 +50,46 @@ export class FinanceModuleService extends MeridianService({
       currency,
       effective_from: effectiveFrom,
     })
+  }
+
+  async getBudget(projectId: string): Promise<any | null> {
+    const [row] = await (this as any).listProjectBudgets({ project_id: projectId }, { limit: 1 })
+    return row ?? null
+  }
+
+  /** Creates or updates the project's single budget row. */
+  async upsertBudget(projectId: string, data: Record<string, unknown>): Promise<any> {
+    const existing = await this.getBudget(projectId)
+    if (existing) return (this as any).updateProjectBudget(existing.id, data)
+    return (this as any).createProjectBudget({ project_id: projectId, ...data })
+  }
+
+  /** Replaces the project's hours limits with `limits` (rows not listed are removed). */
+  async replaceHoursLimits(projectId: string, limits: { user_id: string; hours: number }[]): Promise<any[]> {
+    const current: any[] = await (this as any).listProjectHoursLimits({ project_id: projectId })
+    const wanted = new Map(limits.map((l) => [l.user_id, l.hours]))
+    for (const row of current) {
+      if (!wanted.has(row.user_id)) await (this as any).deleteProjectHoursLimit(row.id)
+      else if (wanted.get(row.user_id) !== row.hours) await (this as any).updateProjectHoursLimit(row.id, { hours: wanted.get(row.user_id) })
+      wanted.delete(row.user_id)
+    }
+    for (const [user_id, hours] of wanted) await (this as any).createProjectHoursLimit({ project_id: projectId, user_id, hours })
+    return (this as any).listProjectHoursLimits({ project_id: projectId })
+  }
+
+  /**
+   * Records an alert; returns false when the same alert (kind, project, user, level, period) was
+   * already recorded, so callers send each alert once.
+   */
+  async recordAlert(alert: { kind: string; project_id: string; user_id?: string; level: number; period_key: string }): Promise<boolean> {
+    const key = { ...alert, user_id: alert.user_id ?? "" }
+    const [existing] = await (this as any).listFinanceAlertLogs(key, { limit: 1 })
+    if (existing) return false
+    try {
+      await (this as any).createFinanceAlertLog(key)
+      return true
+    } catch {
+      return false // unique index: another run recorded it first
+    }
   }
 }

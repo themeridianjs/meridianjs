@@ -48,6 +48,8 @@ const OrgSettingsPage = lazy(() => import("@/pages/OrgSettingsPage").then(m => (
 const ProfilePage = lazy(() => import("@/pages/ProfilePage").then(m => ({ default: m.ProfilePage })))
 
 const ProjectTimelinePage = lazy(() => import("@/pages/ProjectTimelinePage").then(m => ({ default: m.ProjectTimelinePage })))
+const ProjectFinancePage = lazy(() => import("@/pages/ProjectFinancePage").then(m => ({ default: m.ProjectFinancePage })))
+const BudgetRequestsPage = lazy(() => import("@/pages/BudgetRequestsPage").then(m => ({ default: m.BudgetRequestsPage })))
 const ProjectHealthPage = lazy(() => import("@/pages/ProjectHealthPage").then(m => ({ default: m.ProjectHealthPage })))
 const HealthReportDetailPage = lazy(() => import("@/pages/HealthReportDetailPage").then(m => ({ default: m.HealthReportDetailPage })))
 const WorkspaceReportingPage = lazy(() => import("@/pages/WorkspaceReportingPage").then(m => ({ default: m.WorkspaceReportingPage })))
@@ -73,7 +75,8 @@ function RequireSuperAdmin({ children }: { children: ReactNode }) {
 function SettingsIndexRedirect() {
   const canOrg = usePermission("org:settings")
   const canRoles = usePermission("role:assign")
-  return <Navigate to={canOrg ? "organization" : canRoles ? "roles" : "salaries"} replace />
+  const canSalaries = usePermission("finance:view_salary")
+  return <Navigate to={canOrg ? "organization" : canRoles ? "roles" : canSalaries ? "salaries" : "budget-requests"} replace />
 }
 
 function RequirePermission({ perm, children }: { perm: string | string[]; children: ReactNode }) {
@@ -302,7 +305,7 @@ export function App() {
         path="/settings"
         element={
           <RequireAuth>
-            <RequirePermission perm={["org:settings", "role:assign", "finance:view_salary"]}>
+            <RequirePermission perm={["org:settings", "role:assign", "finance:view_salary", "finance:manage"]}>
               <OrgSettingsLayout />
             </RequirePermission>
           </RequireAuth>
@@ -312,6 +315,7 @@ export function App() {
         <Route path="organization" element={<RequirePermission perm="org:settings"><OrgSettingsPage /></RequirePermission>} />
         <Route path="roles" element={<RequirePermission perm="role:assign"><RolesPage /></RequirePermission>} />
         <Route path="salaries" element={<RequirePermission perm="finance:view_salary"><SalariesPage /></RequirePermission>} />
+        <Route path="budget-requests" element={<RequirePermission perm="finance:manage"><Suspense fallback={null}><BudgetRequestsPage /></Suspense></RequirePermission>} />
         <Route path="reports" element={<RequireSuperAdmin><OrgReportsPage /></RequireSuperAdmin>} />
       </Route>
       <Route path="/org/*" element={<Navigate to="/settings" replace />} />
@@ -414,6 +418,7 @@ export function App() {
           <Route path="timeline" element={<Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">Loading…</div>}><ProjectTimelinePage /></Suspense>} />
           <Route path="access" element={<ProjectAccessPage />} />
           <Route path="reports" element={<ProjectReportsPage />} />
+          <Route path="finance" element={<Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">Loading…</div>}><ProjectFinancePage /></Suspense>} />
           <Route path="activity" element={<ProjectActivityPage />} />
           <Route path="health" element={<Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">Loading…</div>}><ProjectHealthPage /></Suspense>} />
           <Route path="health/:reportId" element={<Suspense fallback={<div className="flex items-center justify-center h-full text-sm text-muted-foreground">Loading…</div>}><HealthReportDetailPage /></Suspense>} />
